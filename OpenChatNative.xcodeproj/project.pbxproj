@@ -1,0 +1,582 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0FC67120A6F9AC0C4F5446BB /* ChatSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */; };
+		1400E37828390492581B2595 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7FE80CE3AAA059F5591B831 /* ChatView.swift */; };
+		1C80EA64407FDFEEBF6AF073 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4C12BF3A70091BD062193E /* ConversationListView.swift */; };
+		2C33558ED0B45A9B8FB6F4BE /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3507B5A372DAC7C27684E0 /* APIClient.swift */; };
+		2D2454EF036D1E387BFC0B94 /* SocketIO in Frameworks */ = {isa = PBXBuildFile; productRef = 7E51D4C4D76801FEC7C4CAD0 /* SocketIO */; };
+		31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525747BD1B7FF821ED224C19 /* SessionStore.swift */; };
+		58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */; };
+		6B755FD7B56D83123C01D7DF /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */; };
+		9A99D367A7E589C815DC3588 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B7311003FBEE28A5F7229F /* ChatModels.swift */; };
+		A1D6D63206BA7ACD7219EDC8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AE9690BF7E1951F40C167805 /* Assets.xcassets */; };
+		D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD059F399E502EAE205839F /* LoginView.swift */; };
+		E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */; };
+		F181FE8B79515AA21E45C63C /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F967E67129F03AC9A1638B /* AvatarView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		3B62AA2788E887F1EFF8E82C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A11C557D968EC5A16904FFC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 87DDB65C56AB5974D54462F9;
+			remoteInfo = OpenChatNative;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		08F967E67129F03AC9A1638B /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
+		2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModelsTests.swift; sourceTree = "<group>"; };
+		525747BD1B7FF821ED224C19 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
+		5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSocket.swift; sourceTree = "<group>"; };
+		5E3507B5A372DAC7C27684E0 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		94B7311003FBEE28A5F7229F /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
+		98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9E4C12BF3A70091BD062193E /* ConversationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationListView.swift; sourceTree = "<group>"; };
+		AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChatNativeApp.swift; sourceTree = "<group>"; };
+		AE9690BF7E1951F40C167805 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		AECD04579E3A4C82EF710A25 /* OpenChatNative.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenChatNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C7FE80CE3AAA059F5591B831 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		DDD059F399E502EAE205839F /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		83FCF93E2C442179575C8B1B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D2454EF036D1E387BFC0B94 /* SocketIO in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		18CE6058FF6EB45E977E6ED5 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				5E3507B5A372DAC7C27684E0 /* APIClient.swift */,
+				5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		193B6FA2875844BCDED18FEF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AECD04579E3A4C82EF710A25 /* OpenChatNative.app */,
+				98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4042ADA4669BB4483723BE4D /* App */ = {
+			isa = PBXGroup;
+			children = (
+				AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		475E99A1AD87A6A558F21D66 /* Conversations */ = {
+			isa = PBXGroup;
+			children = (
+				9E4C12BF3A70091BD062193E /* ConversationListView.swift */,
+			);
+			path = Conversations;
+			sourceTree = "<group>";
+		};
+		52BB9E024B5F23300D87608C = {
+			isa = PBXGroup;
+			children = (
+				AB5CEC5E38745A1727C190B7 /* OpenChatNative */,
+				7490ADF9293B8B2D1A4923BB /* OpenChatNativeTests */,
+				193B6FA2875844BCDED18FEF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6B227F644AA81054535C52DE /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				94B7311003FBEE28A5F7229F /* ChatModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		73336B79B564FEF04E6C6BC7 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				AE9690BF7E1951F40C167805 /* Assets.xcassets */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		7490ADF9293B8B2D1A4923BB /* OpenChatNativeTests */ = {
+			isa = PBXGroup;
+			children = (
+				2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */,
+			);
+			path = OpenChatNativeTests;
+			sourceTree = "<group>";
+		};
+		8C9362CF162A3C1627998CA2 /* Session */ = {
+			isa = PBXGroup;
+			children = (
+				525747BD1B7FF821ED224C19 /* SessionStore.swift */,
+			);
+			path = Session;
+			sourceTree = "<group>";
+		};
+		9FC4445F5CFECC6046BFB4A6 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				08F967E67129F03AC9A1638B /* AvatarView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		A3E74267FA031E62EA373210 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				CC484432E2C0852855615A06 /* Auth */,
+				B151C8D03891B36B47F66582 /* Chat */,
+				475E99A1AD87A6A558F21D66 /* Conversations */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		AB5CEC5E38745A1727C190B7 /* OpenChatNative */ = {
+			isa = PBXGroup;
+			children = (
+				4042ADA4669BB4483723BE4D /* App */,
+				A3E74267FA031E62EA373210 /* Features */,
+				6B227F644AA81054535C52DE /* Models */,
+				18CE6058FF6EB45E977E6ED5 /* Networking */,
+				CFAE01470A0606532F90B930 /* Persistence */,
+				73336B79B564FEF04E6C6BC7 /* Resources */,
+				8C9362CF162A3C1627998CA2 /* Session */,
+				9FC4445F5CFECC6046BFB4A6 /* UI */,
+			);
+			path = OpenChatNative;
+			sourceTree = "<group>";
+		};
+		B151C8D03891B36B47F66582 /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				C7FE80CE3AAA059F5591B831 /* ChatView.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		CC484432E2C0852855615A06 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				DDD059F399E502EAE205839F /* LoginView.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		CFAE01470A0606532F90B930 /* Persistence */ = {
+			isa = PBXGroup;
+			children = (
+				2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */,
+			);
+			path = Persistence;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		76F98B9A3BA55EE705AC404E /* OpenChatNativeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9FB3A3ECD0C7D80B3AC003AD /* Build configuration list for PBXNativeTarget "OpenChatNativeTests" */;
+			buildPhases = (
+				50002C5718A02FA17E6527D4 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FF6D5A17EE4FA6DD3B815A01 /* PBXTargetDependency */,
+			);
+			name = OpenChatNativeTests;
+			packageProductDependencies = (
+			);
+			productName = OpenChatNativeTests;
+			productReference = 98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		87DDB65C56AB5974D54462F9 /* OpenChatNative */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E4FD26B7AC238ECD6EFFD57 /* Build configuration list for PBXNativeTarget "OpenChatNative" */;
+			buildPhases = (
+				480332E388DB721E494A6EE1 /* Sources */,
+				49E33FA36F197A63EE504C37 /* Resources */,
+				83FCF93E2C442179575C8B1B /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenChatNative;
+			packageProductDependencies = (
+				7E51D4C4D76801FEC7C4CAD0 /* SocketIO */,
+			);
+			productName = OpenChatNative;
+			productReference = AECD04579E3A4C82EF710A25 /* OpenChatNative.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A11C557D968EC5A16904FFC2 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					76F98B9A3BA55EE705AC404E = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					87DDB65C56AB5974D54462F9 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 285F69D0AE63CE710C3D9707 /* Build configuration list for PBXProject "OpenChatNative" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 52BB9E024B5F23300D87608C;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				94F4A2D2D770769EAAB575BA /* XCRemoteSwiftPackageReference "socket.io-client-swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 193B6FA2875844BCDED18FEF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				87DDB65C56AB5974D54462F9 /* OpenChatNative */,
+				76F98B9A3BA55EE705AC404E /* OpenChatNativeTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		49E33FA36F197A63EE504C37 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A1D6D63206BA7ACD7219EDC8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		480332E388DB721E494A6EE1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2C33558ED0B45A9B8FB6F4BE /* APIClient.swift in Sources */,
+				F181FE8B79515AA21E45C63C /* AvatarView.swift in Sources */,
+				9A99D367A7E589C815DC3588 /* ChatModels.swift in Sources */,
+				0FC67120A6F9AC0C4F5446BB /* ChatSocket.swift in Sources */,
+				1400E37828390492581B2595 /* ChatView.swift in Sources */,
+				1C80EA64407FDFEEBF6AF073 /* ConversationListView.swift in Sources */,
+				6B755FD7B56D83123C01D7DF /* KeychainStore.swift in Sources */,
+				D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */,
+				58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */,
+				31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		50002C5718A02FA17E6527D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		FF6D5A17EE4FA6DD3B815A01 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 87DDB65C56AB5974D54462F9 /* OpenChatNative */;
+			targetProxy = 3B62AA2788E887F1EFF8E82C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		132D96F3F03C31B5819674FE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OpenChatNative/Resources/OpenChatNative.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenChatNative/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat;
+				PRODUCT_NAME = OpenChatNative;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		3CE8518A689A78B624F274D4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenChatNative.app/OpenChatNative";
+			};
+			name = Release;
+		};
+		7002C9586F8EC75FAEA23296 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		83DB5B4387132A7272844837 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenChatNative.app/OpenChatNative";
+			};
+			name = Debug;
+		};
+		CCBC9BEAF3CEFAA6FD7A7A61 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D82F72F54399CB8B59C57914 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OpenChatNative/Resources/OpenChatNative.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenChatNative/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat;
+				PRODUCT_NAME = OpenChatNative;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		285F69D0AE63CE710C3D9707 /* Build configuration list for PBXProject "OpenChatNative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CCBC9BEAF3CEFAA6FD7A7A61 /* Debug */,
+				7002C9586F8EC75FAEA23296 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		4E4FD26B7AC238ECD6EFFD57 /* Build configuration list for PBXNativeTarget "OpenChatNative" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				132D96F3F03C31B5819674FE /* Debug */,
+				D82F72F54399CB8B59C57914 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9FB3A3ECD0C7D80B3AC003AD /* Build configuration list for PBXNativeTarget "OpenChatNativeTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				83DB5B4387132A7272844837 /* Debug */,
+				3CE8518A689A78B624F274D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		94F4A2D2D770769EAAB575BA /* XCRemoteSwiftPackageReference "socket.io-client-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/socketio/socket.io-client-swift";
+			requirement = {
+				kind = exactVersion;
+				version = 16.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7E51D4C4D76801FEC7C4CAD0 /* SocketIO */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 94F4A2D2D770769EAAB575BA /* XCRemoteSwiftPackageReference "socket.io-client-swift" */;
+			productName = SocketIO;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A11C557D968EC5A16904FFC2 /* Project object */;
+}
