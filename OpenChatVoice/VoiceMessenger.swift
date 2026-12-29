@@ -26,23 +26,31 @@ struct VoiceMessenger: Sendable {
     @discardableResult
     func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
         guard let text = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
+        return try await memory.alone(accountID: accountID, conversationID: recipient.id, text: text) {
+            try await send(text, to: recipient, accountID: accountID)
+        }
+    }
+
+    private func send(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
         let (id, tries) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
         let isRepeat = tries > 1
         let request = VoiceSend(id: id, accountID: accountID, conversationID: recipient.id, text: text)
         do {
             guard recipient.canPost else { throw VoiceFailure.rejected("Only admins can post in \(recipient.name).") }
             if isRepeat, await arrived(request) {
-                await memory.settle(id)
+                await memory.settle(id, tries: tries)
                 return .once
             }
             try await deliver(request)
-            await memory.settle(id)
+            await memory.settle(id, tries: tries)
             return isRepeat ? .once : .sent
         } catch {
             let failure = error as? VoiceFailure ?? .unconfirmed
-            if failure == .unconfirmed { throw failure }
             // A failure now says nothing about an earlier try.
-            if await memory.giveUp(id) { throw failure }
+            if failure != .unconfirmed, await memory.giveUp(id) { throw failure }
+            // Settled meanwhile by the answer to a hands-free try, so OpenChat has it.
+            guard await memory.promise(id) else { return .once }
+            if failure == .unconfirmed { throw failure }
             throw VoiceFailure.mayHaveArrived(failure.reason)
         }
     }
@@ -52,7 +60,7 @@ struct VoiceMessenger: Sendable {
         do { return try await gateway.directory() } catch { throw await honest(error) }
     }
     func honest(_ error: Error) async -> Error {
-        guard let failure = error as? VoiceFailure, await memory.hasUnsettled() else { return error }
+        guard let failure = error as? VoiceFailure, await memory.promiseAll() else { return error }
         switch failure {
         case .unconfirmed, .mayHaveArrived: return failure
         default: break

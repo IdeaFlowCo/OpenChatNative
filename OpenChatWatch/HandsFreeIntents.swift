@@ -66,7 +66,7 @@ struct HandsFreeSendIntent: AppIntent {
 
         let label = names.label(person)
         let account = names.directory.accountID, memory = VoiceRuntime.messenger.memory
-        let again = await memory.isUnsettled(accountID: account, conversationID: person.id, text: words)
+        let again = await memory.promise(accountID: account, conversationID: person.id, text: words)
         try await confirmSend(label: label, text: words, first: again ? "This may already have been sent. OpenChat will keep only one copy. " : "")
 
         // Only a yes gets here. The clock starts now, not when the question was asked.

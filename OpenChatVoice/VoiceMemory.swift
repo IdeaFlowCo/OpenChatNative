@@ -41,8 +41,38 @@ actor VoiceMemory {
         return (attempt.id, attempt.tries ?? 1)
     }
 
-    /// OpenChat has the message. The same words are a new message from now on.
-    func settle(_ id: String) { forget { $0.id == id } }
+    /// OpenChat has the message, says the try numbered `answered`. The same words are a new message from now on, unless
+    /// there was a later try or promise: then the id stays, and the next repeat finds the message and settles it.
+    func settle(_ id: String, tries answered: Int) { forget { $0.id == id && $0.tries ?? 1 == answered } }
+
+    /// Call before telling the person that repeating the words is safe. An answer to an earlier try can then no longer
+    /// clear the id. False if the id is already settled.
+    func promise(_ id: String) -> Bool { promise { $0.id == id } }
+    func promise(accountID: String, conversationID: String, text: String) -> Bool {
+        let key = Self.digest([accountID, conversationID, text])
+        return promise { $0.key == key }
+    }
+    /// For failures that happen before the words are looked at. No age limit. An unreadable record counts as a doubt.
+    func promiseAll() -> Bool { promise { _ in true } }
+    private func promise(_ match: (Attempt) -> Bool) -> Bool {
+        guard var state = try? load() else { return true }
+        let found = state.attempts.indices.filter { match(state.attempts[$0]) }
+        for index in found { state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1 }
+        if !found.isEmpty { try? save(state) }
+        return !found.isEmpty
+    }
+
+    /// One try at a time for the same words to the same person. A second one waits and gets the first one's result.
+    private var running: [String: Task<VoiceMessenger.Delivery, Error>] = [:]
+    func alone(accountID: String, conversationID: String, text: String,
+               _ send: @escaping @Sendable () async throws -> VoiceMessenger.Delivery) async throws -> VoiceMessenger.Delivery {
+        let key = Self.digest([accountID, conversationID, text])
+        if let first = running[key] { return try await first.value }
+        let task = Task { try await send() }
+        running[key] = task
+        defer { running[key] = nil }
+        return try await task.value
+    }
 
     /// This attempt certainly did not arrive. True if that settles the id, false if an earlier attempt is still unknown.
     func giveUp(_ id: String) -> Bool {
@@ -58,11 +88,10 @@ actor VoiceMemory {
         let key = Self.digest([accountID, conversationID, text])
         return (try? load())?.attempts.contains { $0.key == key } ?? false
     }
-    /// For failures that happen before the words are looked at. No age limit. An unreadable record counts as a doubt.
     func hasUnsettled() -> Bool { (try? load()).map { !$0.attempts.isEmpty } ?? true }
     func unsettled() -> [Attempt] { (try? load())?.attempts ?? [] }
     /// The person looked in OpenChat and wants the same words to count as new.
-    func dismiss(_ ids: [String]) { forget { ids.contains($0.id) } }
+    func dismiss(_ ids: [String]) { forget { ids.contains($0.id) && running[$0.key] == nil } }
 
     private func forget(_ match: (Attempt) -> Bool) {
         guard var state = try? load() else { return }

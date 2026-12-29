@@ -17,19 +17,27 @@ private struct Dice: RandomNumberGenerator {
 private final class World: @unchecked Sendable {
     let lock = NSLock()
     var dice: Dice, faulty = true
+    /// Lets tries that run together take turns in any order.
+    var overlapping = false, trouble = 1.0
+    func pause() async {
+        guard overlapping else { return }
+        let turns = lock.withLock { Int.random(in: 0..<12, using: &dice) }
+        for _ in 0..<turns { await Task.yield() }
+    }
     var now = Date(timeIntervalSince1970: 1_800_000_000)
     var signedInAs = "me", unlocked = true, on = true
     var stored: [VoiceMessage] = [], inFlight: [VoiceMessage] = []
     init(_ seed: UInt64) { dice = Dice(state: seed) }
 
-    func fails(_ chance: Double) -> Bool { lock.withLock { faulty && dice.roll(chance) } }
+    func fails(_ chance: Double) -> Bool { lock.withLock { faulty && dice.roll(chance * trouble) } }
     func store(_ message: VoiceMessage) { if !stored.contains(where: { $0.id == message.id }) { stored.append(message) } }
 }
 
-private struct WorldGateway: VoiceGateway {
+@MainActor private struct WorldGateway: VoiceGateway {
     let world: World
     /// The Watch goes through the iPhone, which may be out of reach or locked.
     let fromWatch: Bool
+    nonisolated init(world: World, fromWatch: Bool) { self.world = world; self.fromWatch = fromWatch }
 
     private func enter(_ account: String?) throws {
         if fromWatch {
@@ -40,29 +48,33 @@ private struct WorldGateway: VoiceGateway {
         if world.fails(0.15) { throw VoiceFailure.offline }
     }
     func directory() async throws -> VoiceDirectory {
+        await world.pause()
         try enter(nil)
         return VoiceDirectory(accountID: world.signedInAs, accountName: "", recipients: [VoiceRecipient(id: "c1", name: "Maya Chen")])
     }
     func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage] {
+        await world.pause()
         try enter(accountID)
         return Array(world.stored.suffix(limit))
     }
     func send(_ request: VoiceSend) async throws {
+        await world.pause()
         try enter(request.accountID)
         let message = VoiceMessage(id: request.id, senderID: request.accountID, senderName: "Me", text: request.text, sentAt: world.now)
         if world.fails(0.15) { world.inFlight.append(message); throw VoiceFailure.unconfirmed } // Arrives later.
         world.store(message)
+        await world.pause()
         if world.fails(0.25) { throw VoiceFailure.unconfirmed }
     }
     func markRead(conversationID: String, accountID: String) async throws {}
 }
 
 /// Someone who wants Maya to get one copy, and believes what the app says.
-private final class Story {
+@MainActor private final class Story {
     let world: World, folder: URL, person = VoiceRecipient(id: "c1", name: "Maya Chen"), words = "On my way"
     var memory: VoiceMemory, store: HandsFreeStore, desk: ApprovalDesk
     var approvals: [Approval] = [], results: [ApprovalResult] = [], log: [String] = []
-    var done = false, mustCheck = false
+    var done = false, mustCheck = false, promised = false
 
     init(_ world: World) {
         self.world = world
@@ -75,11 +87,12 @@ private final class Story {
                       now: { world.now }) { _ in .init(on: world.on, unlocked: world.unlocked, allowed: ["c1"]) })
     }
     func hear(_ said: String, queuedRoute: Bool) {
+        promised = said.contains("will keep only one copy")
         log.append("heard: \(said)")
         if queuedRoute, said.localizedCaseInsensitiveContains("nothing was sent") { XCTFail("Denied: \(log)") }
-        // A plain failure while the message is, or may still turn up, in OpenChat.
+        // A plain failure while the message is, or may still turn up, in OpenChat, and nobody has said so.
         let denies = said.localizedCaseInsensitiveContains("nothing was sent") || said.localizedCaseInsensitiveContains("not sent")
-        if denies, !said.contains("may already have been sent"), !(world.stored + world.inFlight).isEmpty { XCTFail("False denial: \(log)") }
+        if denies, !done, !said.contains("may already have been sent"), !(world.stored + world.inFlight).isEmpty { XCTFail("False denial: \(log)") }
         if said.hasPrefix("Sent to") || said.contains("OpenChat has your message") {
             if world.stored.isEmpty { XCTFail("Claimed a message that is not there: \(log)") }
             done = true
@@ -96,8 +109,8 @@ private final class Story {
         let approval = try await store.queue(Approval(accountID: "me", conversationID: "c1", label: "Maya Chen", text: words, approvedAt: world.now), memory)
         approvals.append(approval); log.append("queued \(approvals.count)")
     }
-    func button() async {
-        guard wantsToSend() else { return }
+    func button(evenIfDone: Bool = false) async {
+        guard evenIfDone || wantsToSend() else { return }
         log.append("button")
         let world = world, voice = VoiceMessenger(gateway: WorldGateway(world: world, fromWatch: true), memory: memory, now: { world.now })
         do {
@@ -127,7 +140,7 @@ private final class Story {
 }
 
 /// Hands-free and the Send button, mixed, with every link failing. One copy, and never a false denial.
-final class OneCopyTests: XCTestCase {
+@MainActor final class OneCopyTests: XCTestCase {
     /// The yes waits, the button sends the same words, and the yes arrives too late.
     func testLateApprovalDoesNotDenyWhatTheButtonSent() async throws {
         let world = World(0); world.faulty = false
@@ -209,6 +222,59 @@ final class OneCopyTests: XCTestCase {
             let copies = await gateway.stored.count
             XCTExpectFailure("The iPhone and the Watch keep separate records") { XCTAssertEqual(copies, 1) }
         }
+    }
+
+    /// Tries of the same words that run together, by the button and hands-free. Whatever is heard last must hold:
+    /// if that is “will keep only one copy”, saying the words again must not make a second.
+    func testOverlappingTriesKeepThePromise() async throws {
+        let count = UInt64(ProcessInfo.processInfo.environment["ONE_COPY_RUNS"] ?? "") ?? 3_000
+        var broken = 0, trusts = 0, example = ""
+        for seed in 1...count {
+            let world = World(seed), story = Story(world)
+            defer { try? FileManager.default.removeItem(at: story.folder) }
+            world.overlapping = true; world.trouble = 2.2
+            var plan = Dice(state: ~seed)
+            let buttons = Int.random(in: 1...3, using: &plan), voices = Int.random(in: buttons == 1 ? 1...2 : 0...2, using: &plan)
+            if plan.roll(0.3) { await story.button() }
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<buttons { group.addTask { await world.pause(); await story.button() } }
+                for _ in 0..<voices {
+                    group.addTask { @MainActor in
+                        await world.pause()
+                        let before = story.approvals.count
+                        try? await story.queue()
+                        guard story.approvals.count > before else { return }
+                        await world.pause()
+                        await story.deliver(story.approvals.count - 1)
+                        await world.pause()
+                        if !story.results.isEmpty { await story.answer(story.results.count - 1) }
+                    }
+                }
+            }
+            // A try that starts after an earlier one has finished is a new message, even if “Sent” was not heard yet.
+            let before = Set((world.stored + world.inFlight).map(\.id)).count, trusted = story.promised
+            world.faulty = false // So that a repeat really goes out.
+            for _ in 0..<3 where story.promised { story.log.append("trusts it"); await story.button(evenIfDone: true) }
+            world.inFlight.forEach(world.store)
+            if trusted { trusts += 1 }
+            if trusted, world.stored.count > max(1, before) { broken += 1; example = "\(story.log)" }
+        }
+        XCTAssertGreaterThan(trusts, Int(count) / 20)
+        XCTAssertEqual(broken, 0, "of \(trusts) promises in \(count), such as \(example)")
+    }
+
+    func testOverlappingSendsShareOneTry() async throws {
+        let people = VoiceDirectory(accountID: "me", accountName: "", recipients: [VoiceRecipient(id: "c1", name: "Maya Chen")])
+        let gateway = FakeGateway(people)
+        await gateway.setDelay(.milliseconds(50))
+        let voice = VoiceMessenger(gateway: gateway, memory: VoiceMemory(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json")))
+        async let first = voice.sendConfirmed("ok", to: people.recipients[0], accountID: "me")
+        async let second = voice.sendConfirmed("ok", to: people.recipients[0], accountID: "me")
+        async let other = voice.sendConfirmed("different", to: people.recipients[0], accountID: "me")
+        let results = try await [first, second, other]
+        XCTAssertEqual(results, [.sent, .sent, .sent])
+        let sent = await gateway.sends.map(\.text).sorted()
+        XCTAssertEqual(sent, ["different", "ok"])
     }
 
     /// A device cannot know what another one tried, so a failure speaks only for its own request.

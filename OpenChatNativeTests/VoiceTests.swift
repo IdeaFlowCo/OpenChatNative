@@ -32,6 +32,7 @@ actor FakeGateway: VoiceGateway {
     }
     func send(_ request: VoiceSend) async throws {
         calls.append("send"); sends.append(request)
+        try await Task.sleep(for: delay)
         let fault = faults.isEmpty ? nil : faults.removeFirst()
         if case let .instead(failure)? = fault { throw failure }
         if !stored.contains(where: { $0.id == request.id }) {

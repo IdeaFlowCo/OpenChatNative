@@ -203,7 +203,7 @@ extension VoiceMemory {
     /// after a later one, the person may have been told that repeating the words is safe, so the id must stay.
     func apply(_ outcome: ApprovalOutcome, to messageID: String, tries answered: Int) {
         switch outcome {
-        case .sent, .once: if (try? tries(messageID)) == answered { settle(messageID) }
+        case .sent, .once: settle(messageID, tries: answered)
         case .notSent: _ = giveUp(messageID)
         case .unknown: break
         }
