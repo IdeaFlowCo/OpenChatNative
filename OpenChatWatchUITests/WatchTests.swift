@@ -72,6 +72,13 @@ final class WatchTests: XCTestCase {
         return nil
     }
 
+    /// Moves the list by about one row. A swipe can fling past rows in a long list.
+    @MainActor private func nudge() {
+        let from = shortcuts.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: shortcuts.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
     @MainActor func run(_ action: String) throws {
         continueAfterFailure = false
         app.launch()
@@ -82,7 +89,7 @@ final class WatchTests: XCTestCase {
         for _ in 0..<4 { shortcuts.swipeDown() }
         for target in ["See All", action] {
             var element = find(target, wait: 2)
-            for _ in 0..<8 where element == nil { shortcuts.swipeUp(velocity: .slow); element = find(target, wait: 1) }
+            for _ in 0..<14 where element == nil { nudge(); element = find(target, wait: 1) }
             capture("watch-shortcuts-" + target.replacingOccurrences(of: " ", with: ""), shortcuts)
             try XCTUnwrap(element, target).tap()
             Thread.sleep(forTimeInterval: 1)
@@ -125,7 +132,7 @@ final class WatchTests: XCTestCase {
 
     /// Two people share this name, so the Watch must ask, and leaving the question sends nothing.
     @MainActor func testSharedNameAsksWhoAndCancellingSendsNothing() throws {
-        try run("Message Alex")
+        try run("Alex Kim (alex@design.example) with")
         Thread.sleep(forTimeInterval: 3)
         shortcuts.typeText("Lunch today")
         Thread.sleep(forTimeInterval: 1)
@@ -211,5 +218,30 @@ extension WatchTests {
         snapshot("watch-handsfree-status")
         XCTAssertFalse(answer.label.contains("Sent to"))
         XCTAssertNotEqual(app.state, .runningForeground)
+    }
+
+    /// Turning hands-free on must not take away the ordinary phrases, or offer someone who is not allowed.
+    @MainActor func testBothSetsOfPhrasesAreOffered() throws {
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Maya Chen'")).firstMatch.waitForExistence(timeout: 25))
+        Thread.sleep(forTimeInterval: 3)
+        shortcuts.terminate(); shortcuts.launch()
+        Thread.sleep(forTimeInterval: 2)
+        var seen: Set<String> = []
+        for _ in 0..<4 { shortcuts.swipeDown() }
+        var all = find("See All", wait: 2)
+        for _ in 0..<14 where all == nil { nudge(); all = find("See All", wait: 1) }
+        try XCTUnwrap(all).tap()
+        Thread.sleep(forTimeInterval: 1)
+        for _ in 0..<14 {
+            for label in shortcuts.buttons.allElementsBoundByIndex.map(\.label) where label.hasPrefix("Message ") { seen.insert(label) }
+            nudge()
+        }
+        let list = XCTAttachment(string: seen.sorted().joined(separator: "\n")); list.name = "watch-phrases"; list.lifetime = .keepAlways; add(list)
+        for person in ["Maya Chen", "Omar Haddad", "Alex Kim (alex@design.example)", "Alex Kim (alex@sales.example)"] {
+            XCTAssertTrue(seen.contains("Message \(person) with OpenChat"), person)
+            XCTAssertEqual(seen.contains("Message \(person) hands free with OpenChat"), person != "Omar Haddad", person)
+        }
     }
 }

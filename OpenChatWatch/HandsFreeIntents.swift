@@ -6,18 +6,22 @@ import WatchConnectivity
 struct AllowedPerson: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "OpenChat person"
     static let defaultQuery = AllowedPersonQuery()
+    /// Not the bare conversation id. The system mixes up two kinds of person that share an id, and the
+    /// ordinary “Message Maya with OpenChat” phrases disappear.
     let id: String
     let label: String
+    init(_ person: VoiceRecipient, _ label: String) { id = "hands-free:" + person.id; self.label = label }
+    func means(_ person: VoiceRecipient) -> Bool { id == "hands-free:" + person.id }
     var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(label)") }
 }
 
 struct AllowedPersonQuery: EntityStringQuery {
     private func people(_ pick: (HandsFreeNames) -> [VoiceRecipient]) async -> [AllowedPerson] {
         guard let names = try? await HandsFreeStore.shared.names() else { return [] }
-        return pick(names).map { AllowedPerson(id: $0.id, label: names.label($0)) }
+        return pick(names).map { AllowedPerson($0, names.label($0)) }
     }
     func entities(for identifiers: [String]) async throws -> [AllowedPerson] {
-        await people { $0.directory.recipients.filter { identifiers.contains($0.id) } }
+        await people { $0.directory.recipients.filter { person in identifiers.contains { $0 == AllowedPerson(person, "").id } } }
     }
     func entities(matching string: String) async throws -> [AllowedPerson] { await people { $0.directory.matches(string) } }
     func suggestedEntities() async throws -> [AllowedPerson] { await people { $0.directory.recipients } }
@@ -43,13 +47,13 @@ struct HandsFreeSendIntent: AppIntent {
 
         let named: AllowedPerson
         if let allowed { named = allowed } else { named = try await $allowed.requestValue("Who should get it?") }
-        guard var person = names.directory.recipients.first(where: { $0.id == named.id }) else { throw VoiceFailure.recipientGone(named.label) }
+        guard var person = names.directory.recipients.first(where: { named.means($0) }) else { throw VoiceFailure.recipientGone(named.label) }
         let namesakes = names.directory.soundalikes(of: person)
         // Choosing between two people already answered this question.
         if namesakes.count > 1, allowed != nil {
             let choice = try await $allowed.requestDisambiguation(
-                among: namesakes.map { AllowedPerson(id: $0.id, label: names.label($0)) }, dialog: "Which \(person.name)?")
-            guard let chosen = namesakes.first(where: { $0.id == choice.id }) else { throw VoiceFailure.recipientGone(person.name) }
+                among: namesakes.map { AllowedPerson($0, names.label($0)) }, dialog: "Which \(person.name)?")
+            guard let chosen = namesakes.first(where: { choice.means($0) }) else { throw VoiceFailure.recipientGone(person.name) }
             person = chosen
         }
 
