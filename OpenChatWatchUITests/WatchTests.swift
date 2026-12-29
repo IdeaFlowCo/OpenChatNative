@@ -146,7 +146,8 @@ final class WatchTests: XCTestCase {
         snapshot("watch-who-2-review")
         for _ in 0..<4 where !app.buttons["Don't send"].isHittable { app.swipeUp(velocity: .slow) }
         app.buttons["Don't send"].tap()
-        let nothing = find("Nothing was sent.")
+        // With an earlier message still unanswered, the app must not say that nothing was sent.
+        let nothing = find("Nothing was sent.", wait: 3) ?? find("Cancelled. An earlier message may already have been sent.")
         snapshot("watch-who-3-cancelled")
         XCTAssertNotNil(nothing)
     }
