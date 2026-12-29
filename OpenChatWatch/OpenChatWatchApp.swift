@@ -27,7 +27,7 @@ import UserNotifications
     @Published var queued: String?
 
     func lookAtQueue() async {
-        queued = await HandsFreeStore.shared.status(now: Date())
+        queued = await HandsFreeStore.shared.status(now: Date(), memory: VoiceRuntime.messenger.memory)
         await WatchGateway.shared.takeNames()
         if (try? await HandsFreeStore.shared.names()) != nil {
             VoiceRuntime.refreshSpokenNames()

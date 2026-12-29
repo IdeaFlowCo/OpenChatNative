@@ -350,12 +350,15 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(WireReply.self, from: JSONEncoder().encode(failed)), failed)
     }
 
+    #if os(iOS)
     func testAnotherAccountOnThePhoneCannotSend() async {
         let gateway = PhoneVoiceGateway(load: { StoredSession(token: "t", user: CurrentUser(id: "other", email: nil, name: nil)) })
         do { try await gateway.send(VoiceSend(id: "a", accountID: "me", conversationID: "c1", text: "hi")); XCTFail() }
         catch { XCTAssertEqual(error as? VoiceFailure, .accountChanged) }
     }
+    #endif
 
+    #if os(iOS)
     func testServerErrorsSeparateNotSentFromUnknown() {
         XCTAssertEqual(PhoneVoiceGateway.sendFailure(APIError.http(status: 401, message: nil)), .signedOut)
         XCTAssertEqual(PhoneVoiceGateway.sendFailure(APIError.http(status: 404, message: "gone")), .rejected("gone."))
@@ -364,10 +367,13 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(PhoneVoiceGateway.sendFailure(URLError(.networkConnectionLost)), .unconfirmed)
         XCTAssertEqual(PhoneVoiceGateway.sendFailure(URLError(.notConnectedToInternet)), .offline)
     }
+    #endif
 
+    #if os(iOS)
     func testConversationMapsToRecipient() throws {
         let json = #"{"id":"c","type":"direct","title":null,"unreadCount":2,"canPost":false,"participants":[{"user":{"id":"me","name":"Robin"}},{"user":{"id":"u","name":"Maya Chen","email":"m@example.com"}}]}"#
         let recipient = try JSONDecoder().decode(Conversation.self, from: Data(json.utf8)).voiceRecipient(me: "me")
         XCTAssertEqual(recipient, VoiceRecipient(id: "c", name: "Maya Chen", detail: "m@example.com", unread: 2, canPost: false))
     }
+    #endif
 }

@@ -1,6 +1,4 @@
-import SwiftUI
-import UserNotifications
-import WatchConnectivity
+import Foundation
 
 /// The iPhone's side of hands-free sending. Each approval is written down before any work starts and gets one
 /// attempt, however often it is delivered and even if the app is stopped halfway.
@@ -33,26 +31,41 @@ actor ApprovalDesk {
             var ledger = try read()
             if let earlier = ledger[approval.id] {
                 guard earlier.digest == approval.digest else { return nil }
-                if let outcome = earlier.outcome {
-                    return ApprovalResult(id: approval.id, label: approval.label, outcome: outcome, isRepeat: true)
-                }
-                return await finish(approval.id, earlier)
+                guard let outcome = earlier.outcome else { return await finish(approval.id, earlier) }
+                // Used. Never sent again, but the message may have turned up since the first answer.
+                // Then the person must hear it: the Watch is about to forget the message id.
+                let latest = outcome == .sent ? .sent : await settled(outcome, approval)
+                if latest != outcome { record(approval.id, latest) }
+                return ApprovalResult(id: approval.id, label: approval.label, outcome: latest, isRepeat: latest == outcome)
             }
             // An approval cannot outlive its entry: it expires long before this.
-            ledger = ledger.filter { now().timeIntervalSince($0.value.at) < 86_400 }
+            ledger = ledger.filter { now().timeIntervalSince($0.value.at) < Self.kept }
             ledger[approval.id] = Entry(digest: approval.digest, accountID: approval.accountID,
                                         conversationID: approval.conversationID, label: approval.label, messageID: approval.messageID, at: now())
             try write(ledger)
-        } catch { return ApprovalResult(id: approval.id, label: approval.label, outcome: approval.isRepeat ? .unknown : .notSent(.storage)) }
-        var outcome = await attempt(approval)
-        // Not sending now says nothing about an earlier try with the same message id.
-        if approval.isRepeat {
-            if case .notSent = outcome { outcome = .unknown }
-            if outcome == .sent { outcome = .once }
+        } catch {
+            // Without the ledger, this same approval may have been used before.
+            return ApprovalResult(id: approval.id, label: approval.label, outcome: await settled(.unknown, approval))
         }
+        let outcome = await settled(await attempt(approval), approval)
         record(approval.id, outcome)
         return ApprovalResult(id: approval.id, label: approval.label, outcome: outcome)
     }
+
+    /// Every answer passes through here. Not sending now says nothing about another try with the same message id,
+    /// so look for the message before reporting anything but success.
+    private func settled(_ outcome: ApprovalOutcome, _ approval: Approval) async -> ApprovalOutcome {
+        switch outcome {
+        case .once: return .once
+        case .sent: return approval.isRepeat ? .once : .sent
+        case .notSent, .unknown:
+            if await arrived(approval.messageID, approval.conversationID, approval.accountID) { return .once }
+            // So old that the ledger may have forgotten using it.
+            let forgotten = now().timeIntervalSince(approval.approvedAt) > Self.kept - 3600
+            return approval.isRepeat || forgotten ? .unknown : outcome
+        }
+    }
+    private static let kept: TimeInterval = 86_400
 
     /// Approvals cut short when the app was stopped. Looks for the message. Never sends it.
     func settleUnfinished() async -> [ApprovalResult] {
@@ -81,9 +94,9 @@ actor ApprovalDesk {
                   approval.label == person.name || approval.label == directory.label(person)
             else { return .notSent(.recipientGone(approval.label)) }
         } catch { return .notSent(error as? VoiceFailure ?? .offline) }
-        // The answer above took time, and the switch, the lock or the clock may have moved.
+        if await arrived(approval.messageID, approval.conversationID, approval.accountID) { return .once }
+        // The answers above took time, and the switch, the lock or the clock may have moved.
         if let refusal = await refusal(approval) { return .notSent(refusal) }
-        if approval.isRepeat, await arrived(approval.messageID, approval.conversationID, approval.accountID) { return .once }
         do {
             try await gateway.send(VoiceSend(id: approval.messageID, accountID: approval.accountID,
                                              conversationID: approval.conversationID, text: approval.text))
@@ -125,77 +138,10 @@ actor ApprovalDesk {
     }
     private func write(_ ledger: [String: Entry]) throws {
         try FileManager.default.createDirectory(at: ledgerFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(ledger).write(to: ledgerFile, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-    }
-}
-
-/// The switch and the allowed people, and keeping the Watch's copy of them current.
-@MainActor enum HandsFreeSettings {
-    static var on: Bool { UserDefaults.standard.bool(forKey: HandsFree.switchKey) }
-    static func allowed(_ accountID: String) -> Set<String> {
-        Set(UserDefaults.standard.stringArray(forKey: HandsFree.allowedKey(accountID)) ?? [])
-    }
-    static func allow(_ id: String, _ yes: Bool, accountID: String) {
-        var ids = allowed(accountID)
-        if yes { ids.insert(id) } else { ids.remove(id) }
-        UserDefaults.standard.set(ids.sorted(), forKey: HandsFree.allowedKey(accountID))
-    }
-
-    private static var latest: HandsFreeNames?
-    static func publish(_ directory: VoiceDirectory?) {
-        latest = directory.flatMap { on ? HandsFreeNames(allowed: allowed($0.accountID), from: $0) : nil } ?? .off
-        push()
-    }
-    static func push() {
-        guard WCSession.isSupported(), WCSession.default.activationState == .activated,
-              let latest, let data = try? JSONEncoder().encode(latest) else { return }
-        try? WCSession.default.updateApplicationContext([HandsFree.namesField: data])
-    }
-
-    static func askToNotify() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
-    static func notify(_ result: ApprovalResult) async {
-        let content = UNMutableNotificationContent()
-        content.title = "OpenChat from your Watch"
-        content.body = result.spoken
-        content.sound = .default
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "hands-free-\(result.id)", content: content, trigger: nil))
-    }
-}
-
-struct HandsFreeSection: View {
-    @EnvironmentObject private var session: SessionStore
-    @AppStorage(HandsFree.switchKey) private var on = false
-    @State private var allowed: Set<String> = []
-
-    var body: some View {
-        Section {
-            Toggle("Send by voice from Watch without a tap", isOn: $on)
-            if on, let directory = session.voiceDirectory {
-                ForEach(HandsFreeNames.offered(directory)) { person in
-                    Toggle(directory.label(person), isOn: Binding(
-                        get: { allowed.contains(person.id) },
-                        set: { yes in
-                            HandsFreeSettings.allow(person.id, yes, accountID: directory.accountID)
-                            allowed = HandsFreeSettings.allowed(directory.accountID)
-                            HandsFreeSettings.publish(directory)
-                        }))
-                }
-            }
-        } header: { Text("Hands-free (test)") } footer: {
-            Text(on ? "Choose who your Watch may message this way. Siri repeats the name and the words and waits for your yes. Your iPhone then has five minutes to send. While this iPhone is locked it sends nothing, unless Watch use while locked is on above."
-                    : "Off. Your Watch asks you to tap Send.")
-        }
-        .onAppear { allowed = HandsFreeSettings.allowed(session.voiceDirectory?.accountID ?? "") }
-        .onChange(of: on) { _, isOn in
-            HandsFreeSettings.publish(session.voiceDirectory)
-            if isOn { Task { await HandsFreeSettings.askToNotify() } }
-        }
-    }
-}
-
-extension SessionStore {
-    var voiceDirectory: VoiceDirectory? {
-        guard phase == .signedIn, let me = currentUser else { return nil }
-        return VoiceDirectory(accountID: me.id, accountName: me.displayName, recipients: conversations.map { $0.voiceRecipient(me: me.id) })
+        var options: Data.WritingOptions = [.atomic]
+        #if !os(macOS)
+        options.insert(.completeFileProtectionUntilFirstUserAuthentication)
+        #endif
+        try JSONEncoder().encode(ledger).write(to: ledgerFile, options: options)
     }
 }

@@ -25,7 +25,7 @@ actor VoiceMemory {
     }
 
     /// The same unsettled words get their original id back, however old it is.
-    func reserve(accountID: String, conversationID: String, text: String, now: Date) throws -> (id: String, isRepeat: Bool) {
+    func reserve(accountID: String, conversationID: String, text: String, now: Date) throws -> (id: String, tries: Int) {
         var state = try load()
         let key = Self.digest([accountID, conversationID, text]), before = state
         if let index = state.attempts.firstIndex(where: { $0.key == key }) {
@@ -34,7 +34,8 @@ actor VoiceMemory {
             state.attempts.append(Attempt(id: UUID().uuidString.lowercased(), key: key, at: now, tries: 1))
         }
         do { try save(state) } catch { loaded = before; throw VoiceFailure.storage }
-        return (state.attempts.first { $0.key == key }!.id, before.attempts.contains { $0.key == key })
+        let attempt = state.attempts.first { $0.key == key }!
+        return (attempt.id, attempt.tries ?? 1)
     }
 
     /// OpenChat has the message. The same words are a new message from now on.
@@ -46,6 +47,9 @@ actor VoiceMemory {
         forget { $0.id == id }
         return true
     }
+
+    /// How often the words with this unsettled id have been tried. Nil once OpenChat has them.
+    func tries(_ id: String) throws -> Int? { try load().attempts.first { $0.id == id }.map { $0.tries ?? 1 } }
 
     func isUnsettled(accountID: String, conversationID: String, text: String) -> Bool {
         let key = Self.digest([accountID, conversationID, text])

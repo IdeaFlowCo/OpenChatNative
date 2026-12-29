@@ -26,7 +26,8 @@ struct VoiceMessenger: Sendable {
     @discardableResult
     func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
         guard let text = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
-        let (id, isRepeat) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
+        let (id, tries) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
+        let isRepeat = tries > 1
         let request = VoiceSend(id: id, accountID: accountID, conversationID: recipient.id, text: text)
         do {
             guard recipient.canPost else { throw VoiceFailure.rejected("Only admins can post in \(recipient.name).") }

@@ -36,8 +36,10 @@ Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, the
 - **No credential leaves the iPhone.** The Watch keeps the allowed names and email addresses in a file that can only be read while the Watch is unlocked. It keeps a digest of what it queued, not the words. The words sit in the system's transfer queue until they are delivered.
 - **A yes** covers one approval, account, conversation, spoken name and exact text, and lasts five minutes. No, no answer, or an error queues nothing.
 - **The iPhone decides again:** switch on, unlocked (or locked use allowed), same account signed in, person still allowed, name unchanged, more than ten seconds left. It checks before and after it fetches the live list.
-- **One attempt.** The approval is written to a ledger before any work. A repeat delivery returns the first result. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends by itself. Saying the same words again makes a new approval with the same message id, so there is still one copy. An unreadable ledger sends nothing.
-- **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. An expired approval that arrives later sends nothing and says so.
+- **One attempt.** The approval is written to a ledger before any work. A repeat delivery is never sent again. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends by itself. Saying the same words again makes a new approval with the same message id, so there is still one copy. An unreadable ledger sends nothing.
+- **A refusal looks first.** Expired, used, switched off, locked, signed out or another account: before it answers, the iPhone looks for the message id, because the Watch's Send button may have sent the same words. It reads only to compare ids, also while locked, and shows nothing. This route never says “Nothing was sent”. It says the iPhone did not send it and, unless it found the message, to check OpenChat before sending again.
+- **The Watch has the last word.** It knows whether another try settled the id, and corrects the iPhone's answer. An answer to an older try never clears the id. An answer that changes later is announced again.
+- **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. An expired approval that arrives later is not sent, and the iPhone says so.
 - **While the iPhone is locked it sends nothing by default**, which rules out most pocket use. That is the open product decision: see the lock setting above.
 
 Why the ordinary Watch actions open the app and this one doesn't: `isReachable` on the Watch needs the app in front, while [`transferUserInfo`](https://developer.apple.com/documentation/watchconnectivity/wcsession/transferuserinfo(_:)) is queued and "continues even if the app is suspended". [`requestConfirmation`](https://developer.apple.com/documentation/appintents/appintent/requestconfirmation(conditions:actionname:dialog:)) (watchOS 11) returns only on a yes and throws on cancel.
@@ -58,6 +60,8 @@ Apple says the Simulator "doesn't support the transferUserInfo(_:) method", and 
 The server does not know the deadline. The iPhone stops ten seconds early, but only a deadline checked by the server would make it exact.
 
 ## Test
+
+`scripts/core-tests.sh` runs the voice rules on a Mac without a simulator. `OneCopyTests` mixes hands-free, the Send button, lost and late answers, expiry, restarts, locks and account changes at random, and expects one copy. Set `ONE_COPY_RUNS` for more sequences.
 
 `scripts/fixture-server.py 8743` runs a synthetic OpenChat. Launch the simulator app with `--fixture-url http://localhost:8743` (Debug simulator builds only), then run the `OpenChatNative` scheme on the iPhone and `OpenChatWatch` on its paired Watch. Run `HandsFreeSetupTests` on the iPhone before the Watch's hands-free tests. Pass `$(scripts/build-stamp.sh)` to `xcodebuild` to stamp both apps with one UTC build time.
 

@@ -84,7 +84,7 @@ struct HandsFreeStatusIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
         await WatchGateway.shared.settle()
-        let words = await HandsFreeStore.shared.status(now: Date()) ?? "You haven't sent anything hands-free today."
+        let words = await HandsFreeStore.shared.status(now: Date(), memory: VoiceRuntime.messenger.memory) ?? "You haven't sent anything hands-free today."
         return .result(dialog: "\(words)")
     }
 }
@@ -103,16 +103,7 @@ extension WatchGateway {
     /// Hands the approval to the system, which delivers it when it can, with neither app in front.
     func queue(_ yes: Approval, _ memory: VoiceMemory) async throws {
         guard await activated() else { throw VoiceFailure.phoneUnreachable }
-        var approval = yes, data = Data()
-        (approval.messageID, approval.isRepeat) = try await memory.reserve(
-            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt)
-        do {
-            data = try JSONEncoder().encode(approval)
-            try await HandsFreeStore.shared.add(approval)
-        } catch {
-            _ = await memory.giveUp(approval.messageID)
-            throw VoiceFailure.storage
-        }
+        let approval = try await HandsFreeStore.shared.queue(yes, memory), data = try JSONEncoder().encode(approval)
         WCSession.default.transferUserInfo([HandsFree.approvalField: data])
         voiceLog.notice("approval queued, \(WCSession.default.outstandingUserInfoTransfers.count) waiting")
         await Self.warnIfNoAnswer(approval)
@@ -126,8 +117,7 @@ extension WatchGateway {
     }
 
     func finish(_ result: ApprovalResult) async {
-        guard let waiting = await HandsFreeStore.shared.finish(result) else { return }
-        await VoiceRuntime.messenger.memory.apply(result.outcome, to: waiting.messageID ?? waiting.id)
+        guard await HandsFreeStore.shared.finish(result, VoiceRuntime.messenger.memory) else { return }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [result.id])
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [result.id])
     }
