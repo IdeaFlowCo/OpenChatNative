@@ -122,6 +122,37 @@ final class ShortcutsTests: XCTestCase {
         XCTAssertEqual(after.filter { $0 == "conv-maya: \(words)" }.count, 1)
     }
 
+    /// Every answer is lost, so the app says it cannot tell. The doubt waits under Siri and Watch until it is cleared.
+    @MainActor func testUnconfirmedMessageCanBeCleared() async throws {
+        let words = "Unsure \(Int.random(in: 1000...9999))"
+        try prepare(words, person: "Maya Chen")
+        func tell(_ path: String) async throws {
+            var request = URLRequest(url: URL(string: fixture + "/fixture/" + path)!)
+            request.httpMethod = "POST"
+            _ = try await URLSession.shared.data(for: request)
+        }
+        try await tell("hush")
+        try confirmButton("Send").tap()
+        let unsure = find("may already have been sent", wait: 30)
+        capture("phone-unsure")
+        try await tell("speak")
+        XCTAssertNotNil(unsure)
+
+        let app = XCUIApplication()
+        app.launchArguments = ["--fixture-url", fixture]
+        app.launch()
+        app.buttons["Account and settings"].tap()
+        app.buttons["Siri and Watch"].tap()
+        let card = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'may already have been sent. To: Maya Chen'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        capture("phone-clear-1")
+        app.buttons["I checked. Clear this"].tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5))
+        capture("phone-clear-2-after")
+        let after = try await sentTexts()
+        XCTAssertEqual(after.filter { $0 == "conv-maya: \(words)" }.count, 1)
+    }
+
     @MainActor func testReadThenReply() async throws {
         try open("Read Unread")
         XCTAssertNotNil(find("Maya Chen says"))

@@ -182,16 +182,30 @@ private final class World: @unchecked Sendable {
         let story = Story(world)
         try await story.queue() // Still on its way, so it cannot be cleared yet.
         let id = story.approvals[0].messageID
+        let early = await story.store.doubts(now: world.now, story.memory)
+        XCTAssertEqual(early.map(\.id), []) // The queue already says that it isn't sent yet.
         await story.store.dismiss([id], now: world.now, story.memory)
         let kept = await story.memory.hasUnsettled()
         XCTAssertTrue(kept)
         world.now += 400
+        let late = await story.store.doubts(now: world.now, story.memory)
+        XCTAssertEqual(late.map(\.id), [id])
         await story.store.dismiss([id], now: world.now, story.memory)
         let cleared = await story.memory.hasUnsettled()
         XCTAssertFalse(cleared)
         await story.deliver(0); await story.answer(0)
         let said = await story.store.status(now: world.now, memory: story.memory)
         XCTAssertNil(said) // A late answer must not turn a cleared id into a delivered message.
+    }
+
+    func testAQueuedMessageThatWasAlsoTriedAnotherWayStaysInDoubt() async throws {
+        let world = World(0); world.faulty = false
+        let story = Story(world)
+        try await story.queue()
+        let approval = story.approvals[0]
+        _ = try await story.memory.reserve(accountID: approval.accountID, conversationID: approval.conversationID, text: approval.text, now: world.now)
+        let shown = await story.store.doubts(now: world.now, story.memory)
+        XCTAssertEqual(shown.map(\.id), [approval.messageID])
     }
 
     func testAFullRecordRefusesNewWordsAndForgetsNothing() async throws {

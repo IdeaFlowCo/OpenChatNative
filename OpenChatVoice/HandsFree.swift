@@ -171,10 +171,18 @@ actor HandsFreeStore {
         if known == .once || last.outcome != nil { return known.spoken(last.label) }
         return now < last.expiresAt ? Self.queued(last.label) : Self.noAnswer(last.label)
     }
+    private func onTheirWay(_ all: [Waiting], _ now: Date) -> [String] {
+        all.filter { $0.outcome == nil && now < $0.expiresAt }.compactMap(\.messageID)
+    }
+    /// The doubts to show. A yes still on its way is not one yet: `status` says it isn't sent. Unless it was also tried another way.
+    func doubts(now: Date, _ memory: VoiceMemory) async -> [VoiceMemory.Attempt] {
+        let live = onTheirWay((try? queue()) ?? [], now)
+        return await memory.unsettled().filter { ($0.tries ?? 1) > 1 || !live.contains($0.id) }
+    }
     /// Clears what the person has checked, except words that a yes still on its way could send.
     func dismiss(_ ids: [String], now: Date, _ memory: VoiceMemory) async {
         guard let all = try? queue() else { return }
-        let live = all.filter { $0.outcome == nil && now < $0.expiresAt }.compactMap(\.messageID)
+        let live = onTheirWay(all, now)
         let cleared = ids.filter { !live.contains($0) }
         // Forgotten here first, so a late answer cannot mistake a cleared id for a delivered one.
         do { try write(all.filter { !cleared.contains($0.messageID ?? $0.id) }, to: queueFile, unlockedOnly: false) } catch { return }

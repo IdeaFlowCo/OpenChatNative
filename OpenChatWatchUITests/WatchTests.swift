@@ -13,11 +13,106 @@ final class WatchTests: XCTestCase {
         add(tree)
     }
 
+    /// The synthetic server on this Mac.
+    func fixture(_ path: String, _ method: String = "POST") async throws -> Data {
+        var request = URLRequest(url: URL(string: "http://localhost:8743/fixture/" + path)!)
+        request.httpMethod = method
+        return try await URLSession.shared.data(for: request).0
+    }
+    func copies(_ words: String) async throws -> Int {
+        let state = try JSONSerialization.jsonObject(with: await fixture("state", "GET")) as! [String: Any]
+        return (state["messages"] as! [[String: Any]]).filter { $0["content"] as? String == words }.count
+    }
+    @MainActor func send(_ words: String) {
+        showMaya().tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 2)
+        for _ in 0..<8 where !field.isHittable { app.swipeUp() }
+        field.tap()
+        Thread.sleep(forTimeInterval: 2)
+        app.typeText(words)
+        Thread.sleep(forTimeInterval: 1)
+        if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        let send = app.buttons["Send"]
+        if !send.waitForExistence(timeout: 5) { app.buttons["Review"].tap() }
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !send.isHittable { app.swipeUp(velocity: .slow) }
+        send.tap()
+    }
+    /// Cards can push the people below the screen, and a row there does not exist until the list scrolls to it.
+    @MainActor func showMaya() -> XCUIElement {
+        let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
+        let end = Date().addingTimeInterval(25)
+        while !maya.waitForExistence(timeout: 4), Date() < end { app.swipeUp(velocity: .slow) }
+        for _ in 0..<3 where !(maya.exists && maya.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(maya.exists)
+        return maya
+    }
+    @MainActor func shown(_ text: String, wait: TimeInterval = 5) -> Bool {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: wait)
+    }
+    /// Scrolls through a screen, one picture per page, to check it by eye.
+    @MainActor func pages(_ name: String, _ count: Int = 3) {
+        for page in 1...count { capture("\(name)-\(page)"); if page < count { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 1) } }
+        for _ in 0..<count + 1 { app.swipeDown() }
+    }
+
+    /// The server stores the message but every answer is lost. The doubt must show at once, survive a restart, and
+    /// end when the same words are sent again, with one copy.
+    @MainActor func testUnconfirmedMessageShowsAndRepeatingKeepsOneCopy() async throws {
+        continueAfterFailure = false
+        app.launch()
+        let words = "Unsure \(Int.random(in: 1000...9999))"
+        _ = try await fixture("hush")
+        addTeardownBlock { _ = try await self.fixture("speak") }
+        send(words)
+        XCTAssertTrue(shown("It may already have been sent", wait: 40))
+        capture("watch-unsure-1-thread")
+        app.navigationBars.buttons.firstMatch.tap()
+        let card = shown("may already have been sent. To: Maya Chen")
+        pages("watch-unsure-2-list")
+        XCTAssertTrue(card, "The list must show the doubt without a refresh")
+        app.terminate(); app.launch()
+        XCTAssertTrue(shown("may already have been sent. To: Maya Chen", wait: 25))
+        _ = try await fixture("speak")
+        send(words)
+        XCTAssertTrue(shown("OpenChat has your message to Maya Chen, once", wait: 30))
+        capture("watch-unsure-3-once")
+        app.navigationBars.buttons.firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertFalse(shown("may already have been sent", wait: 1))
+        let count = try await copies(words)
+        XCTAssertEqual(count, 1)
+    }
+
+    @MainActor func testClearingAnUnconfirmedMessage() async throws {
+        continueAfterFailure = false
+        app.launch()
+        let words = "Cleared \(Int.random(in: 1000...9999))"
+        _ = try await fixture("hush")
+        addTeardownBlock { _ = try await self.fixture("speak") }
+        send(words)
+        XCTAssertTrue(shown("It may already have been sent", wait: 40))
+        _ = try await fixture("speak")
+        app.terminate(); app.launch()
+        XCTAssertTrue(shown("may already have been sent. To: Maya Chen", wait: 25))
+        Thread.sleep(forTimeInterval: 2)
+        pages("watch-clear-1")
+        let clear = app.buttons["I checked. Clear this"]
+        for _ in 0..<5 where !(clear.exists && clear.isHittable) { app.swipeUp(velocity: .slow) }
+        capture("watch-clear-2-button")
+        clear.tap()
+        Thread.sleep(forTimeInterval: 2)
+        capture("watch-clear-3-after")
+        XCTAssertFalse(shown("may already have been sent", wait: 1))
+        XCTAssertFalse(clear.exists)
+    }
+
     @MainActor func testReviewThenSendThroughThePairedPhone() throws {
         continueAfterFailure = false
         app.launch()
-        let maya = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Maya Chen'")).firstMatch
-        XCTAssertTrue(maya.waitForExistence(timeout: 25))
+        let maya = showMaya()
         capture("watch-1-chats")
         maya.tap()
         XCTAssertTrue(app.staticTexts["I can do 12:30"].waitForExistence(timeout: 15))
@@ -82,7 +177,7 @@ final class WatchTests: XCTestCase {
     @MainActor func run(_ action: String) throws {
         continueAfterFailure = false
         app.launch()
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Maya Chen'")).firstMatch.waitForExistence(timeout: 25))
+        _ = showMaya()
         shortcuts.terminate() // Its list keeps the last scroll position.
         shortcuts.launch()
         Thread.sleep(forTimeInterval: 2)
@@ -159,7 +254,8 @@ extension WatchTests {
     @MainActor private func startHandsFree(_ who: String, _ words: String, _ name: String) throws {
         try run("Hands-Free")
         let person = shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS 'hands free'", who)).firstMatch
-        XCTAssertTrue(person.waitForExistence(timeout: 12))
+        for _ in 0..<4 where !person.waitForExistence(timeout: 3) { shortcuts.swipeUp(velocity: .slow) }
+        XCTAssertTrue(person.exists)
         snapshot(name + "-1-who")
         for _ in 0..<4 where !person.isHittable { shortcuts.swipeUp(velocity: .slow) }
         person.tap()
@@ -191,6 +287,7 @@ extension WatchTests {
         let text = status()
         snapshot("watch-handsfree-yes-5-app")
         XCTAssertTrue(text.contains("for Maya Chen. It isn't sent yet."), text)
+        XCTAssertFalse(text.contains("may already have been sent"), "Still on its way: " + text)
     }
 
     @MainActor func testHandsFreeSharedNameThenNoQueuesNothing() throws {

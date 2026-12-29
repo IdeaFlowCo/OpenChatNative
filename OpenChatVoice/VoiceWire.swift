@@ -52,5 +52,5 @@ enum BuildInfo {
     static var built: String { value("OCBuildTimeUTC") }
     static var source: String { value("OCSourceRevision") }
     static var channel: String { value("OCChannel") }
-    static let latestChange = "Sending the same words twice at once makes one message"
+    static let latestChange = "The Watch no longer doubts a message that is still on its way"
 }

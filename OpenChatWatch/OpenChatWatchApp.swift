@@ -28,7 +28,7 @@ import UserNotifications
     @Published var unsettled: [VoiceMemory.Attempt] = []
 
     func lookAtQueue() async {
-        unsettled = await VoiceRuntime.messenger.memory.unsettled()
+        unsettled = await HandsFreeStore.shared.doubts(now: Date(), VoiceRuntime.messenger.memory)
         queued = await HandsFreeStore.shared.status(now: Date(), memory: VoiceRuntime.messenger.memory)
         await WatchGateway.shared.takeNames()
         if (try? await HandsFreeStore.shared.names()) != nil {
@@ -49,7 +49,7 @@ import UserNotifications
             directory = nil
             problem = error.localizedDescription
         }
-        unsettled = await VoiceRuntime.messenger.memory.unsettled()
+        unsettled = await HandsFreeStore.shared.doubts(now: Date(), VoiceRuntime.messenger.memory)
     }
 }
 

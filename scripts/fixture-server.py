@@ -4,6 +4,7 @@
 Mirrors the documented contract: a repeated client id by the same sender in the
 same conversation returns the stored message instead of creating another.
 POST /fixture/lose-next-ack stores the next message, then drops the connection.
+POST /fixture/hush does that for every message and every look at messages, until POST /fixture/speak.
 GET /fixture/state returns every stored message and the request log.
 """
 import json, sys, threading, time
@@ -17,7 +18,7 @@ PEOPLE = {
     "conv-omar": {"id": "u4", "name": "Omar Haddad", "email": "omar@example.com"},
 }
 lock = threading.Lock()
-log, read, lose = [], {}, [False]
+log, read, lose, hush = [], {}, [False], [False]
 clock = [time.time() - 3600]
 
 def stamp():
@@ -56,6 +57,7 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             if parts[0] == "fixture":
                 if parts[1] == "lose-next-ack": lose[0] = True; return self.reply(200, {"ok": True})
+                if parts[1] in ("hush", "speak"): hush[0] = parts[1] == "hush"; return self.reply(200, {"ok": True})
                 if parts[1] == "state": return self.reply(200, {"messages": messages, "log": log})
             log.append(f"{self.command} {self.path}")
             if parts[:3] != ["api", "chat", "conversations"]: return self.reply(404, {"error": "not found"})
@@ -68,6 +70,7 @@ class Handler(BaseHTTPRequestHandler):
             if parts[4] == "read":
                 read[cid] = stamp(); return self.reply(200, {"ok": True})
             if self.command == "GET":
+                if hush[0]: self.close_connection = True; self.connection.close(); return
                 return self.reply(200, {"messages": [m for m in messages if m["conversationId"] == cid], "hasMore": False})
             found = next((m for m in messages if m["id"] == body.get("id")), None)
             if found and (found["senderId"] != "me" or found["conversationId"] != cid):
@@ -75,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
             if not found:
                 found = message(cid, ME, body["content"].strip(), body.get("id") or f"s{len(messages)}")
                 messages.append(found)
-            if lose[0]:
+            if lose[0] or hush[0]:
                 lose[0] = False; self.close_connection = True; self.connection.close(); return
             self.reply(201, found)
     do_GET = do_POST = do_PATCH = route
