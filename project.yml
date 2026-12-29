@@ -13,7 +13,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     OC_BUILD_TIME_UTC: ""
     OC_SOURCE_REVISION: ""
     OC_CHANNEL: "development"
@@ -108,3 +108,23 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.jacobcole.openchat.siri-tests
         GENERATE_INFOPLIST_FILE: true
+  OpenChatWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - path: OpenChatWatchUITests
+    dependencies:
+      - target: OpenChatWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jacobcole.openchat.watch-ui-tests
+        GENERATE_INFOPLIST_FILE: true
+        TEST_TARGET_NAME: OpenChatWatch
+schemes:
+  OpenChatWatch:
+    build:
+      targets:
+        OpenChatWatch: all
+        OpenChatWatchUITests: [test]
+    test:
+      targets: [OpenChatWatchUITests]

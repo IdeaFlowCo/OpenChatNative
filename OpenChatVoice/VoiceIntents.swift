@@ -7,6 +7,17 @@ let voiceLog = Logger(subsystem: "com.jacobcole.openchat", category: "voice")
 /// Set by each app at launch: the iPhone uses its own session, the Watch relays to the iPhone.
 enum VoiceRuntime {
     nonisolated(unsafe) static var messenger = VoiceMessenger(gateway: UnavailableGateway(), memory: .standard())
+    /// Lets the app show what Siri said. On the Watch, opening the app covers the system's own result.
+    @MainActor static var said: (String) -> Void = { _ in }
+    /// Set on the Watch only. Once the app is open, the system's own questions are hidden behind it
+    /// (seen on watchOS 26.2), so the app itself asks who and asks for the yes.
+    @MainActor static var review: ((VoiceDraft) -> Void)?
+    /// Returns nil when there is no in-app review and the system should ask instead.
+    @MainActor static func handOver(_ people: [VoiceRecipient], _ text: String, _ directory: VoiceDirectory) -> String? {
+        guard let review else { return nil }
+        review(VoiceDraft(people: people, text: text, directory: directory))
+        return "Check the name and the words, then tap Send."
+    }
     static func refreshSpokenNames() { OpenChatShortcuts.updateAppShortcutParameters() }
 }
 
@@ -37,21 +48,33 @@ struct RecipientEntity: AppEntity {
 
 struct RecipientQuery: EntityStringQuery {
     func entities(for identifiers: [String]) async throws -> [RecipientEntity] {
-        let directory = try await VoiceRuntime.messenger.gateway.directory()
+        let directory = try await VoiceRuntime.messenger.gateway.names()
         return directory.recipients.filter { identifiers.contains($0.id) }.map { RecipientEntity($0, in: directory) }
     }
     /// Returning several people makes the system ask which one.
     func entities(matching string: String) async throws -> [RecipientEntity] {
-        let directory = try await VoiceRuntime.messenger.gateway.directory()
+        let directory = try await VoiceRuntime.messenger.gateway.names()
         return directory.matches(string).filter(\.canPost).map { RecipientEntity($0, in: directory) }
     }
     func suggestedEntities() async throws -> [RecipientEntity] {
-        let directory = try await VoiceRuntime.messenger.gateway.directory()
+        let directory = try await VoiceRuntime.messenger.gateway.names()
         return directory.recipients.filter(\.canPost).map { RecipientEntity($0, in: directory) }
     }
 }
 
 extension AppIntent {
+    /// Reports the outcome to the app as well as to Siri. Cancelling is not an outcome worth repeating.
+    @MainActor func reported(_ work: @MainActor () async throws -> String) async throws -> String {
+        do {
+            let words = try await work()
+            VoiceRuntime.said(words)
+            return words
+        } catch let failure as VoiceFailure {
+            VoiceRuntime.said(failure.localizedDescription)
+            throw failure
+        }
+    }
+
     /// Throws if the person cancels, so nothing after this line runs without a yes.
     @MainActor func confirmSend(label: String, text: String) async throws {
         let words = VoiceMessenger.confirmation(label: label, text: text)
@@ -75,7 +98,11 @@ struct SendOpenChatMessageIntent: AppIntent {
     static let description = IntentDescription("Sends a message after you confirm the person and the words.")
     // The device you are speaking to must be unlocked. See docs/watch-voice.md before relaxing this.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    #if os(watchOS)
+    static let openAppWhenRun = true // The iPhone link only works while the Watch app is in front.
+    #else
     static let openAppWhenRun = false
+    #endif
 
     @Parameter(title: "To", requestValueDialog: "Who should get it?")
     var recipient: RecipientEntity
@@ -85,12 +112,19 @@ struct SendOpenChatMessageIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Send \(\.$text) to \(\.$recipient)") }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let words = try await reported { try await run() }
+        return .result(dialog: "\(words)")
+    }
+
+    @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
         let directory = try await voice.gateway.directory()
         guard var person = directory.recipients.first(where: { $0.id == recipient.id }) else {
             throw VoiceFailure.recipientGone(recipient.label)
         }
+        guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         let namesakes = directory.soundalikes(of: person).filter(\.canPost)
+        if let handed = VoiceRuntime.handOver(namesakes.isEmpty ? [person] : namesakes, words, directory) { return handed }
         if namesakes.count > 1 {
             let choice = try await $recipient.requestDisambiguation(
                 among: namesakes.map { RecipientEntity($0, in: directory) },
@@ -98,11 +132,10 @@ struct SendOpenChatMessageIntent: AppIntent {
             guard let chosen = namesakes.first(where: { $0.id == choice.id }) else { throw VoiceFailure.recipientGone(person.name) }
             person = chosen
         }
-        guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         let label = directory.label(person)
         try await confirmSend(label: label, text: words)
         try await voice.sendConfirmed(words, to: person, accountID: directory.accountID)
-        return .result(dialog: "Sent to \(label).")
+        return "Sent to \(label)."
     }
 }
 
@@ -110,13 +143,22 @@ struct ReadOpenChatMessagesIntent: AppIntent {
     static let title: LocalizedStringResource = "Read Unread OpenChat Messages"
     static let description = IntentDescription("Reads your unread messages aloud. They stay unread.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    #if os(watchOS)
+    static let openAppWhenRun = true // The iPhone link only works while the Watch app is in front.
+    #else
     static let openAppWhenRun = false
+    #endif
 
     @Parameter(title: "From") var recipient: RecipientEntity?
 
     static var parameterSummary: some ParameterSummary { Summary("Read unread messages from \(\.$recipient)") }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let words = try await reported { try await run() }
+        return .result(dialog: "\(words)")
+    }
+
+    @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
         let directory = try await voice.gateway.directory()
         var only: VoiceRecipient?
@@ -125,7 +167,7 @@ struct ReadOpenChatMessagesIntent: AppIntent {
             guard only != nil else { throw VoiceFailure.recipientGone(recipient.label) }
         }
         let reading = try await voice.read(from: only, in: directory)
-        return .result(dialog: "\(reading.spoken)")
+        return reading.spoken
     }
 }
 
@@ -133,7 +175,11 @@ struct ReplyOpenChatIntent: AppIntent {
     static let title: LocalizedStringResource = "Reply in OpenChat"
     static let description = IntentDescription("Replies to the conversation you just heard, after you confirm the person and the words.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
+    #if os(watchOS)
+    static let openAppWhenRun = true // The iPhone link only works while the Watch app is in front.
+    #else
     static let openAppWhenRun = false
+    #endif
 
     @Parameter(title: "To") var recipient: RecipientEntity?
     @Parameter(title: "Reply", requestValueDialog: "What's your reply?") var text: String
@@ -141,8 +187,15 @@ struct ReplyOpenChatIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Reply \(\.$text) to \(\.$recipient)") }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
+        let words = try await reported { try await run() }
+        return .result(dialog: "\(words)")
+    }
+
+    @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
         let directory = try await voice.gateway.directory()
+        guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
+        if let handed = VoiceRuntime.handOver(try await candidates(voice, directory), words, directory) { return handed }
         let person: VoiceRecipient
         if let recipient {
             guard let named = directory.recipients.first(where: { $0.id == recipient.id }) else {
@@ -161,11 +214,24 @@ struct ReplyOpenChatIntent: AppIntent {
                 person = named
             }
         }
-        guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         let label = directory.label(person)
         try await confirmSend(label: label, text: words)
         try await voice.sendConfirmed(words, to: person, accountID: directory.accountID)
-        return .result(dialog: "Replied to \(label).")
+        return "Replied to \(label)."
+    }
+
+    /// Everyone the reply could be for, so the app can ask when it isn't exactly one.
+    @MainActor private func candidates(_ voice: VoiceMessenger, _ directory: VoiceDirectory) async throws -> [VoiceRecipient] {
+        guard VoiceRuntime.review != nil else { return [] }
+        if let recipient {
+            guard let named = directory.recipients.first(where: { $0.id == recipient.id }) else { throw VoiceFailure.recipientGone(recipient.label) }
+            return directory.soundalikes(of: named).filter(\.canPost)
+        }
+        switch await voice.replyTarget(in: directory) {
+        case let .one(only): return [only]
+        case let .choose(several): return several
+        case .nobody: return directory.recipients.filter(\.canPost)
+        }
     }
 
     @MainActor private func choose(_ people: [VoiceRecipient], _ question: String, _ directory: VoiceDirectory) async throws -> VoiceRecipient {

@@ -13,6 +13,10 @@ A fully Apple-native OpenChat client built with SwiftUI. It connects directly to
 - REST send fallback when the live connection is unavailable
 - Light/dark mode, Dynamic Type, iPad layout, and Mac Catalyst support
 
+## Siri, Shortcuts and Apple Watch
+
+Send, read and reply by voice, with a spoken confirmation of the person and the words before anything is sent. The Watch app works through the iPhone. See [docs/watch-voice.md](docs/watch-voice.md) for the rules, the tests and what the simulator cannot prove.
+
 ## Generate and run
 
 Requirements: Xcode 16+, XcodeGen, and an Apple development team for device builds.

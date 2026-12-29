@@ -129,7 +129,21 @@ extension VoiceFailure: LocalizedError, CustomLocalizedStringResourceConvertible
 /// What voice needs from OpenChat. The iPhone answers from its own signed-in session. The Watch relays to it.
 protocol VoiceGateway: Sendable {
     func directory() async throws -> VoiceDirectory
+    /// For matching a spoken name before the action runs. May be the last known list.
+    func names() async throws -> VoiceDirectory
     func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage]
     func send(_ request: VoiceSend) async throws
     func markRead(conversationID: String, accountID: String) async throws
+}
+
+extension VoiceGateway {
+    func names() async throws -> VoiceDirectory { try await directory() }
+}
+
+/// Words waiting for a yes. Several people means the name was ambiguous and must be chosen first.
+struct VoiceDraft: Identifiable {
+    let id = UUID()
+    let people: [VoiceRecipient]
+    let text: String
+    let directory: VoiceDirectory
 }

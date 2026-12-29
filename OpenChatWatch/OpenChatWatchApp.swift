@@ -1,10 +1,14 @@
 import SwiftUI
 
 @main struct OpenChatWatchApp: App {
-    @StateObject private var model = WatchModel()
+    @StateObject private var model: WatchModel
 
-    init() {
+    @MainActor init() {
         VoiceRuntime.messenger = VoiceMessenger(gateway: WatchGateway.shared, memory: .standard())
+        let model = WatchModel()
+        _model = StateObject(wrappedValue: model)
+        VoiceRuntime.review = { model.draft = $0 }
+        VoiceRuntime.said = { model.said = $0; Task { await model.refresh() } }
     }
     var body: some Scene {
         WindowGroup { ChatsView().environmentObject(model) }
@@ -14,6 +18,8 @@ import SwiftUI
 @MainActor final class WatchModel: ObservableObject {
     @Published var directory: VoiceDirectory?
     @Published var problem: String?
+    @Published var said: String?
+    @Published var draft: VoiceDraft?
     @Published var loading = false
 
     func refresh() async {
@@ -37,6 +43,14 @@ struct ChatsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if let said = model.said {
+                    Button { model.said = nil } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Siri").font(.caption2).foregroundStyle(.secondary)
+                            Text(said).font(.footnote)
+                        }
+                    }.accessibilityHint("Dismisses this result")
+                }
                 if let directory = model.directory {
                     ForEach(directory.recipients) { person in
                         NavigationLink(value: person) {
@@ -68,10 +82,67 @@ struct ChatsView: View {
                 }
             }
             .privacySensitive()
+            .sheet(item: $model.draft) { DraftReview(draft: $0) }
             .navigationTitle("OpenChat")
             .navigationDestination(for: VoiceRecipient.self) { ThreadView(person: $0) }
         }
         .task { await model.refresh() }
+    }
+}
+
+/// Asks who, if the name fits several people, then reads the person and the words aloud.
+/// Closing it any other way than Send sends nothing.
+struct DraftReview: View {
+    @EnvironmentObject private var model: WatchModel
+    @Environment(\.dismiss) private var dismiss
+    let draft: VoiceDraft
+    @State private var person: VoiceRecipient?
+    @State private var answered = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                if let person {
+                    Text("Send to").font(.caption2).foregroundStyle(.secondary)
+                    Text(draft.directory.label(person)).font(.headline)
+                    Text(draft.text).font(.body)
+                    Button("Send", systemImage: "paperplane.fill") { send(to: person) }.tint(.blue)
+                    Button("Don't send", role: .cancel) { dismiss() }
+                } else {
+                    Text("Who should get it?").font(.headline)
+                    ForEach(draft.people) { one in
+                        Button { choose(one) } label: {
+                            VStack(alignment: .leading) {
+                                Text(one.name)
+                                if let detail = one.detail { Text(detail).font(.caption2).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
+                }
+            }.privacySensitive()
+        }
+        .onAppear { if draft.people.count == 1 { choose(draft.people[0]) } else { ReadAloud.shared.say("Who should get it?") } }
+        .onDisappear {
+            ReadAloud.shared.stop()
+            if !answered { model.said = "Nothing was sent." }
+        }
+    }
+    private func choose(_ one: VoiceRecipient) {
+        person = one
+        ReadAloud.shared.say(VoiceMessenger.confirmation(label: draft.directory.label(one), text: draft.text))
+    }
+    private func send(to person: VoiceRecipient) {
+        guard !answered else { return }
+        answered = true
+        model.said = "Sending…"
+        dismiss()
+        Task {
+            do {
+                try await VoiceRuntime.messenger.sendConfirmed(draft.text, to: person, accountID: draft.directory.accountID)
+                model.said = "Sent to \(draft.directory.label(person))."
+            } catch { model.said = error.localizedDescription }
+            await model.refresh()
+        }
     }
 }
 
@@ -82,6 +153,7 @@ struct ThreadView: View {
     @State private var draft = ""
     @State private var review: String?
     @State private var note: String?
+    @State private var noteIsGood = false
     @State private var busy = false
 
     private var label: String { model.directory?.label(person) ?? person.name }
@@ -100,7 +172,7 @@ struct ThreadView: View {
                         .background(mine ? Color.blue.opacity(0.55) : Color.gray.opacity(0.3), in: .rect(cornerRadius: 12))
                         .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
                     }
-                    if let note { Text(note).font(.caption2).foregroundStyle(.orange) }
+                    if let note { Text(note).font(.caption2).foregroundStyle(noteIsGood ? .green : .orange) }
                     if busy { ProgressView() }
                     if person.canPost {
                         TextField("Dictate a message", text: $draft).id("compose")
@@ -136,7 +208,7 @@ struct ThreadView: View {
     private func load() async {
         guard let account = model.directory?.accountID else { return }
         do { messages = try await VoiceRuntime.messenger.gateway.recent(conversationID: person.id, accountID: account, limit: 10) }
-        catch { note = error.localizedDescription }
+        catch { note = error.localizedDescription; noteIsGood = false }
     }
 
     private func send(_ text: String) async {
@@ -147,8 +219,9 @@ struct ThreadView: View {
             try await VoiceRuntime.messenger.sendConfirmed(text, to: person, accountID: account)
             draft = ""
             note = "Sent to \(label)."
+            noteIsGood = true
             await load()
-        } catch { note = error.localizedDescription }
+        } catch { note = error.localizedDescription; noteIsGood = false }
     }
 
     private func markRead() async {
@@ -156,7 +229,7 @@ struct ThreadView: View {
         do {
             try await VoiceRuntime.messenger.gateway.markRead(conversationID: person.id, accountID: account)
             await model.refresh()
-        } catch { note = error.localizedDescription }
+        } catch { note = error.localizedDescription; noteIsGood = false }
     }
 }
 

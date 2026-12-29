@@ -19,6 +19,7 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
             if WCSession.default.activationState == .activated, WCSession.default.isReachable { return true }
             try? await Task.sleep(for: .milliseconds(250))
         }
+        voiceLog.notice("link state \(WCSession.default.activationState.rawValue), reachable \(WCSession.default.isReachable)")
         return false
     }
 
@@ -35,7 +36,10 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
                 }
             }
             WCSession.default.sendMessageData(data, replyHandler: { finish(try? JSONDecoder().decode(WireReply.self, from: $0)) },
-                                              errorHandler: { _ in finish(nil) })
+                                              errorHandler: { error in
+                voiceLog.notice("link error \((error as NSError).code), reachable \(WCSession.default.isReachable)")
+                finish(nil)
+            })
             Task { try? await Task.sleep(for: .seconds(10)); finish(nil) }
         }
     }
@@ -46,9 +50,26 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
     }
 
     func directory() async throws -> VoiceDirectory {
-        guard case let .directory(value) = try await readOnly(.directory) else { throw VoiceFailure.phoneUnreachable }
-        return value
+        do {
+            guard case let .directory(value) = try await readOnly(.directory) else { throw VoiceFailure.phoneUnreachable }
+            try? JSONEncoder().encode(value).write(to: Self.namesFile, options: [.atomic, .completeFileProtection])
+            return value
+        } catch VoiceFailure.signedOut {
+            try? FileManager.default.removeItem(at: Self.namesFile)
+            throw VoiceFailure.signedOut
+        }
     }
+
+    /// Siri matches names before it brings this app forward, when the iPhone cannot be asked.
+    /// The action itself always checks the live list again.
+    func names() async throws -> VoiceDirectory {
+        if WCSession.default.isReachable { return try await directory() }
+        guard let data = try? Data(contentsOf: Self.namesFile),
+              let saved = try? JSONDecoder().decode(VoiceDirectory.self, from: data) else { throw VoiceFailure.phoneUnreachable }
+        return saved
+    }
+    private static let namesFile = URL.cachesDirectory.appendingPathComponent("openchat-names.json")
+
     func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage] {
         guard case let .messages(value) = try await readOnly(.recent(conversationID: conversationID, accountID: accountID, limit: limit))
         else { throw VoiceFailure.phoneUnreachable }
