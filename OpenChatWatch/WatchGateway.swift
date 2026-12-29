@@ -13,11 +13,14 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
 
-    /// Siri can launch the app cold, so give the link a moment before giving up.
+    /// Siri can launch the app cold, so give the link a moment before giving up. As the app opens the
+    /// link comes up, drops and returns within a fraction of a second, so wait until it holds.
     private func ready() async -> Bool {
-        for _ in 0..<20 {
-            if WCSession.default.activationState == .activated, WCSession.default.isReachable { return true }
-            try? await Task.sleep(for: .milliseconds(250))
+        var steady = 0
+        for _ in 0..<40 {
+            steady = WCSession.default.activationState == .activated && WCSession.default.isReachable ? steady + 1 : 0
+            if steady == 4 { return true }
+            try? await Task.sleep(for: .milliseconds(150))
         }
         voiceLog.notice("link state \(WCSession.default.activationState.rawValue), reachable \(WCSession.default.isReachable)")
         return false
@@ -44,9 +47,15 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
         }
     }
 
-    /// A read that got no answer changed nothing, so say the iPhone is unreachable.
+    /// A read changes nothing, so it may be asked twice. A send never is: a send that reports an error
+    /// can still have been delivered.
     private func readOnly(_ request: WireRequest) async throws -> WireReply {
+        if let first = try await answered(request) { return first }
         do { return try await ask(request) } catch VoiceFailure.unconfirmed { throw VoiceFailure.phoneUnreachable }
+    }
+
+    private func answered(_ request: WireRequest) async throws -> WireReply? {
+        do { return try await ask(request) } catch VoiceFailure.unconfirmed { return nil }
     }
 
     func directory() async throws -> VoiceDirectory {
