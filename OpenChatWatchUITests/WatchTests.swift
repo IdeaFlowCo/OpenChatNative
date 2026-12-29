@@ -3,6 +3,14 @@ import XCTest
 /// Runs against the paired iPhone simulator, which must already have been launched with `--fixture-url`.
 final class WatchTests: XCTestCase {
     let app = XCUIApplication()
+    /// For example `TEST_RUNNER_TEXT_SIZE=UICTContentSizeCategoryAccessibilityXXXL`.
+    let textSize = ProcessInfo.processInfo.environment["TEXT_SIZE"]
+    override func setUp() async throws {
+        await MainActor.run {
+            guard let textSize else { return }
+            for one in [app, shortcuts] { one.launchArguments += ["-UIPreferredContentSizeCategoryName", textSize] }
+        }
+    }
 
     @MainActor func capture(_ name: String, _ target: XCUIApplication? = nil) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -53,7 +61,8 @@ final class WatchTests: XCTestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: wait)
     }
     /// Scrolls through a screen, one picture per page, to check it by eye.
-    @MainActor func pages(_ name: String, _ count: Int = 3) {
+    @MainActor func pages(_ name: String) {
+        let count = textSize == nil ? 3 : 6
         for page in 1...count { capture("\(name)-\(page)"); if page < count { app.swipeUp(velocity: .slow); Thread.sleep(forTimeInterval: 1) } }
         for _ in 0..<count + 1 { app.swipeDown() }
     }
