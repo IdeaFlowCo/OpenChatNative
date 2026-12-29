@@ -18,7 +18,13 @@ actor FakeGateway: VoiceGateway {
     private var delay: Duration = .zero
     func setDelay(_ value: Duration) { delay = value }
 
-    func directory() async throws -> VoiceDirectory { try await Task.sleep(for: delay); return people }
+    private var directoryFailure: VoiceFailure?
+    func set(directoryFails: VoiceFailure?) { directoryFailure = directoryFails }
+    func directory() async throws -> VoiceDirectory {
+        try await Task.sleep(for: delay)
+        if let directoryFailure { throw directoryFailure }
+        return people
+    }
     func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage] {
         calls.append("recent")
         if readsFail { throw VoiceFailure.offline }
@@ -157,14 +163,123 @@ final class VoiceTests: XCTestCase {
         XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("surprise"))
     }
 
-    func testUnresolvedSendExpires() async throws {
-        let memory = VoiceMemory(url: file), start = Date()
-        let first = try await memory.reserve(accountID: "me", conversationID: "c1", text: "ok", now: start)
-        let soon = try await memory.reserve(accountID: "me", conversationID: "c1", text: "ok", now: start + 60)
-        let later = try await memory.reserve(accountID: "me", conversationID: "c1", text: "ok", now: start + 601)
-        XCTAssertEqual(first.id, soon.id)
-        XCTAssertTrue(soon.isRepeat)
-        XCTAssertNotEqual(first.id, later.id)
+    /// An id with an unknown outcome has no time limit. Ten minutes or ten days later, the same words are still that message.
+    func testAnUnsettledIDNeverExpires() async throws {
+        let gateway = FakeGateway(directory([maya])), start = Date()
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        _ = try? await messenger(gateway, now: start).sendConfirmed("ok", to: maya, accountID: "me")
+        await gateway.set(faults: [])
+        for later in [601, 864_000] as [TimeInterval] {
+            let unsettled = await VoiceMemory(url: file).isUnsettled(accountID: "me", conversationID: "c1", text: "ok")
+            XCTAssertTrue(unsettled, "\(later)")
+        }
+        let delivery = try await messenger(gateway, now: start + 864_000).sendConfirmed("ok", to: maya, accountID: "me")
+        let stored = await gateway.stored
+        XCTAssertEqual(delivery, .once)
+        XCTAssertEqual(stored.count, 1)
+    }
+
+    /// Saying it on purpose: the first repeat settles the doubt and says so, and the next one is a real second message.
+    func testDeliberateSecondCopyNeedsTheFirstToBeSettled() async throws {
+        let gateway = FakeGateway(directory([maya])), voice = messenger(gateway)
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        _ = try? await voice.sendConfirmed("ok", to: maya, accountID: "me")
+        await gateway.set(faults: [])
+        let first = try await voice.sendConfirmed("ok", to: maya, accountID: "me")
+        XCTAssertEqual(first.spoken("Maya Chen"), "OpenChat has your message to Maya Chen, once. Say it again if you want to send another copy.")
+        let one = await gateway.stored.count
+        XCTAssertEqual(one, 1)
+        let second = try await voice.sendConfirmed("ok", to: maya, accountID: "me")
+        XCTAssertEqual(second.spoken("Maya Chen"), "Sent to Maya Chen.")
+        let two = await gateway.stored.count
+        XCTAssertEqual(two, 2)
+    }
+
+    func testAFirstTryThatCertainlyFailedIsForgotten() async throws {
+        let gateway = FakeGateway(directory([maya])), voice = messenger(gateway)
+        await gateway.set(faults: [.instead(.phoneLocked)])
+        do { try await voice.sendConfirmed("ok", to: maya, accountID: "me"); XCTFail() } catch { XCTAssertEqual(error as? VoiceFailure, .phoneLocked) }
+        let delivery = try await voice.sendConfirmed("ok", to: maya, accountID: "me")
+        XCTAssertEqual(delivery, .sent)
+        let cancelled = await voice.cancelled()
+        XCTAssertEqual(cancelled, "Nothing was sent.")
+    }
+
+    func testSwitchingAccountsAndBackKeepsTheID() async throws {
+        let gateway = FakeGateway(directory([maya]))
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        _ = try? await messenger(gateway).sendConfirmed("ok", to: maya, accountID: "me")
+        await gateway.set(faults: [])
+        let other = try await messenger(gateway).sendConfirmed("ok", to: maya, accountID: "someone-else")
+        XCTAssertEqual(other, .sent)
+        let back = try await messenger(gateway).sendConfirmed("ok", to: maya, accountID: "me")
+        XCTAssertEqual(back, .once)
+        let ids = await gateway.sends.filter { $0.accountID == "me" }.map(\.id)
+        XCTAssertEqual(Set(ids).count, 1)
+    }
+
+    /// The list is asked for before the words are looked at, so its failure must be honest too.
+    func testFailuresBeforeTheSendDoNotDenyAnEarlierOne() async throws {
+        let gateway = FakeGateway(directory([maya])), voice = messenger(gateway)
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        _ = try? await voice.sendConfirmed("ok", to: maya, accountID: "me")
+        await gateway.set(directoryFails: .phoneLocked)
+        do { _ = try await voice.directory(); XCTFail() } catch {
+            XCTAssertEqual(error as? VoiceFailure, .mayHaveArrived("Your iPhone is locked."))
+        }
+        let cancelled = await voice.cancelled()
+        XCTAssertFalse(cancelled.contains("Nothing was sent"))
+        let noLongerAllowed = VoiceRecipient(id: "c1", name: "Maya Chen", canPost: false)
+        do { try await voice.sendConfirmed("ok", to: noLongerAllowed, accountID: "me"); XCTFail() } catch {
+            XCTAssertFalse((error as! VoiceFailure).spoken.contains("Nothing was sent"))
+        }
+        let kept = await voice.memory.isUnsettled(accountID: "me", conversationID: "c1", text: "ok")
+        XCTAssertTrue(kept)
+    }
+
+    func testUnreadableRecordStopsSending() async throws {
+        try Data("damaged".utf8).write(to: file)
+        let gateway = FakeGateway(directory([maya]))
+        do { try await messenger(gateway).sendConfirmed("ok", to: maya, accountID: "me"); XCTFail() } catch {
+            XCTAssertEqual(error as? VoiceFailure, .storage)
+        }
+        let sends = await gateway.sends.count
+        XCTAssertEqual(sends, 0)
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "damaged")
+    }
+
+    // MARK: One copy, however the link fails
+
+    /// Delivered, but the answer is lost. Said again while the link is down, then again once it is back.
+    private func oneCopySurvives(_ failure: VoiceFailure) async {
+        let gateway = FakeGateway(directory([maya]))
+        func say() async -> String {
+            // A new messenger each time, as after a restart.
+            do { _ = try await messenger(gateway).sendConfirmed("Running late", to: maya, accountID: "me"); return "ok" }
+            catch { return (error as? VoiceFailure)?.spoken ?? "?" }
+        }
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        let lost = await say()
+        for _ in 0..<2 {
+            await gateway.set(faults: [.instead(failure)], readsFail: true)
+            let down = await say()
+            XCTAssertFalse(down.localizedCaseInsensitiveContains("nothing was sent"), down)
+            XCTAssertTrue(down.contains("may already have been sent"), down)
+        }
+        await gateway.set(faults: [])
+        let back = await say(), stored = await gateway.stored
+        XCTAssertFalse(lost.localizedCaseInsensitiveContains("nothing was sent"), lost)
+        XCTAssertEqual(back, "ok")
+        XCTAssertEqual(stored.count, 1, "The person got \(stored.count) copies")
+    }
+    func testOneCopyWhenThePhoneIsUnreachable() async { await oneCopySurvives(.phoneUnreachable) }
+    func testOneCopyWhenOffline() async { await oneCopySurvives(.offline) }
+    func testOneCopyWhenThePhoneIsLocked() async { await oneCopySurvives(.phoneLocked) }
+    func testOneCopyWhenTheAccountOrTheServerRefuses() async {
+        for failure in [VoiceFailure.signedOut, .accountChanged, .rejected("Too many requests.")] {
+            try? FileManager.default.removeItem(at: file)
+            await oneCopySurvives(failure)
+        }
     }
 
     // MARK: Hearing and replying

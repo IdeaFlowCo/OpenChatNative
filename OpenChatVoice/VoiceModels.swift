@@ -106,6 +106,8 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
     case handsFreeOff
     // The request may or may not have arrived.
     case unconfirmed
+    /// This try did not go through, and an earlier one may have. Holds why, without claiming anything about the earlier one.
+    case mayHaveArrived(String)
 
     var spoken: String {
         switch self {
@@ -117,10 +119,32 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
         case .emptyText: "The message is empty or too long. Nothing was sent."
         case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more. Nothing was sent."
         case let .rejected(reason): "OpenChat didn't accept that: \(reason) Nothing was sent."
-        case .storage: "OpenChat couldn't save the request safely, so nothing was sent."
+        case .storage: "OpenChat couldn't read or save its record of sends, so it did not try to send this."
         case .expired: "That took too long, so nothing was sent."
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. Nothing was sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
-        case .unconfirmed: "I couldn't confirm that it arrived. If you send the same words again within ten minutes, OpenChat will not deliver them twice."
+        case .unconfirmed: "I couldn't confirm that it arrived. It may already have been sent. If you say the same words again, OpenChat will keep only one copy."
+        case let .mayHaveArrived(reason): "\(reason) This try did not go through, but your earlier message may already have been sent. If you say the same words again, OpenChat will keep only one copy."
+        }
+    }
+}
+
+extension VoiceFailure {
+    /// Why it failed, without saying whether anything was sent.
+    var reason: String {
+        switch self {
+        case .signedOut: "OpenChat is signed out on your iPhone."
+        case .phoneUnreachable: "I can't reach OpenChat on your iPhone."
+        case .phoneLocked: "Your iPhone is locked."
+        case .offline: "OpenChat is offline."
+        case .accountChanged: "The OpenChat account on your iPhone changed."
+        case .emptyText: "The message is empty or too long."
+        case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more."
+        case let .rejected(reason): "OpenChat didn't accept that: \(reason)"
+        case .storage: "OpenChat couldn't read its record of sends."
+        case .expired: "That took too long."
+        case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet."
+        case .unconfirmed: "I couldn't confirm that it arrived."
+        case let .mayHaveArrived(reason): reason
         }
     }
 }

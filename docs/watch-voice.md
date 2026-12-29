@@ -6,16 +6,20 @@
 |---|---|
 | “Message Maya Chen with OpenChat”, “Send a message with OpenChat” | Asks who (if needed) and what, repeats both, and sends only after you confirm |
 | “Read my OpenChat messages” | Reads unread messages. They stay unread |
-| “Reply in OpenChat” | Replies to the conversation you just heard, with the same confirmation |
+| “Reply in OpenChat” | Replies to the one conversation you just heard, without asking which person. The confirmation still names them. If you heard several, it asks |
 
 Every phrase needs the app name, and a phrase cannot carry free text, so Siri asks for the words in a second turn. That is an Apple rule for App Shortcuts. A single sentence such as “Tell Maya I'm late in OpenChat” needs SiriKit messaging or the newer Messages app schema, which Apple does not offer on watchOS.
 
 ## Rules
 
 - A name that fits several people is always asked about. The email address tells them apart.
-- Each confirmed send reserves one message id before it leaves. If the answer is lost, the app looks for that id before one resend with the same id. If it still cannot tell, it says so.
+- Each confirmed send reserves one message id before it leaves. If the answer is lost, the app looks for that id before one resend with the same id. If it still cannot tell, it says the message may already have been sent.
+- After an unknown outcome the id is kept, with no time limit, through restarts and account switches, until OpenChat shows the message or accepts that id. A later failure (locked, offline, unreachable, signed out, refused) settles nothing, and the app never says “Nothing was sent” meanwhile.
+- So the same words to the same person mean the same message until that is settled. The app then says OpenChat has it once, and saying it again sends a real second copy.
+- The Watch's Send button and hands-free sending share this record. The iPhone and the Watch keep separate ones, so words with an unknown outcome on one device and repeated on the other can still arrive twice.
+- If the record cannot be read, nothing is sent.
 - Only message ids and digests are kept, never the words.
-- The device you are speaking to must be unlocked. On the Watch, the iPhone must be unlocked too, unless **Allow while iPhone is locked** is turned on in the iPhone's Siri and Watch menu. It is off by default.
+- The device you are speaking to must be unlocked. On the Watch, OpenChat can read and send only while the iPhone is unlocked too, unless **Allow Watch use while iPhone is locked** is turned on in the iPhone's Siri and Watch menu. It is off by default. This is OpenChat's rule: Open Recordings lets the Watch check and stop a recording on a locked iPhone on purpose.
 
 ## How the Watch works
 
@@ -30,9 +34,9 @@ Say “Send hands free with OpenChat” or “Message Maya Chen hands free with 
 Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, then allow people one by one. Groups are not offered.
 
 - **No credential leaves the iPhone.** The Watch keeps the allowed names and email addresses in a file that can only be read while the Watch is unlocked. It keeps a digest of what it queued, not the words. The words sit in the system's transfer queue until they are delivered.
-- **A yes** covers one id, account, conversation, spoken name and exact text, and lasts five minutes. No, no answer, or an error queues nothing.
+- **A yes** covers one approval, account, conversation, spoken name and exact text, and lasts five minutes. No, no answer, or an error queues nothing.
 - **The iPhone decides again:** switch on, unlocked (or locked use allowed), same account signed in, person still allowed, name unchanged, more than ten seconds left. It checks before and after it fetches the live list.
-- **One attempt.** The approval is written to a ledger before any work. A repeat delivery returns the first result. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends. An unreadable ledger sends nothing.
+- **One attempt.** The approval is written to a ledger before any work. A repeat delivery returns the first result. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends by itself. Saying the same words again makes a new approval with the same message id, so there is still one copy. An unreadable ledger sends nothing.
 - **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. An expired approval that arrives later sends nothing and says so.
 - **While the iPhone is locked it sends nothing by default**, which rules out most pocket use. That is the open product decision: see the lock setting above.
 

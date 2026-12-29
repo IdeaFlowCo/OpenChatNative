@@ -13,25 +13,50 @@ struct VoiceMessenger: Sendable {
 
     static func confirmation(label: String, text: String) -> String { "Send to \(label): “\(text)”?" }
 
+    /// `once`: these words were already unsettled, so this made sure of one copy instead of sending another.
+    enum Delivery: Equatable {
+        case sent, once
+        func spoken(_ label: String, sent verb: String = "Sent to") -> String {
+            self == .sent ? "\(verb) \(label)."
+                : "OpenChat has your message to \(label), once. Say it again if you want to send another copy."
+        }
+    }
+
     /// Call only after the person has confirmed this recipient and these words.
-    func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws {
+    @discardableResult
+    func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
         guard let text = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
-        guard recipient.canPost else { throw VoiceFailure.rejected("Only admins can post in \(recipient.name).") }
         let (id, isRepeat) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
         let request = VoiceSend(id: id, accountID: accountID, conversationID: recipient.id, text: text)
         do {
+            guard recipient.canPost else { throw VoiceFailure.rejected("Only admins can post in \(recipient.name).") }
             if isRepeat, await arrived(request) {
                 await memory.settle(id)
-                return
+                return .once
             }
             try await deliver(request)
             await memory.settle(id)
+            return isRepeat ? .once : .sent
         } catch {
             let failure = error as? VoiceFailure ?? .unconfirmed
-            // Keep the id only while the outcome is unknown.
-            if failure != .unconfirmed { await memory.settle(id) }
-            throw failure
+            if failure == .unconfirmed { throw failure }
+            // A failure now says nothing about an earlier try.
+            if await memory.giveUp(id) { throw failure }
+            throw VoiceFailure.mayHaveArrived(failure.reason)
         }
+    }
+
+    /// The people list, for an action or a screen. If it fails while a send is unsettled, the failure must not say nothing was sent.
+    func directory() async throws -> VoiceDirectory {
+        do { return try await gateway.directory() } catch { throw await honest(error) }
+    }
+    func honest(_ error: Error) async -> Error {
+        guard let failure = error as? VoiceFailure, await memory.hasUnsettled(now: now()) else { return error }
+        return VoiceFailure.mayHaveArrived(failure.reason)
+    }
+    /// For a yes that was never given.
+    func cancelled() async -> String {
+        await memory.hasUnsettled(now: now()) ? "Cancelled. An earlier message may already have been sent." : "Nothing was sent."
     }
 
     private func deliver(_ request: VoiceSend) async throws {

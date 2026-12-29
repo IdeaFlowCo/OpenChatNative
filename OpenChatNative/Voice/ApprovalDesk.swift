@@ -8,6 +8,7 @@ actor ApprovalDesk {
     struct Rules: Sendable { let on: Bool; let unlocked: Bool; let allowed: Set<String> }
     private struct Entry: Codable {
         let digest: String, accountID: String, conversationID: String, label: String
+        var messageID: String? // Missing before 0.5.0, when it was always the approval's own id.
         let at: Date
         var outcome: ApprovalOutcome?
     }
@@ -40,10 +41,15 @@ actor ApprovalDesk {
             // An approval cannot outlive its entry: it expires long before this.
             ledger = ledger.filter { now().timeIntervalSince($0.value.at) < 86_400 }
             ledger[approval.id] = Entry(digest: approval.digest, accountID: approval.accountID,
-                                        conversationID: approval.conversationID, label: approval.label, at: now())
+                                        conversationID: approval.conversationID, label: approval.label, messageID: approval.messageID, at: now())
             try write(ledger)
-        } catch { return ApprovalResult(id: approval.id, label: approval.label, outcome: .notSent(.storage)) }
-        let outcome = await attempt(approval)
+        } catch { return ApprovalResult(id: approval.id, label: approval.label, outcome: approval.isRepeat ? .unknown : .notSent(.storage)) }
+        var outcome = await attempt(approval)
+        // Not sending now says nothing about an earlier try with the same message id.
+        if approval.isRepeat {
+            if case .notSent = outcome { outcome = .unknown }
+            if outcome == .sent { outcome = .once }
+        }
         record(approval.id, outcome)
         return ApprovalResult(id: approval.id, label: approval.label, outcome: outcome)
     }
@@ -61,7 +67,7 @@ actor ApprovalDesk {
     }
 
     private func finish(_ id: String, _ entry: Entry) async -> ApprovalResult {
-        let outcome: ApprovalOutcome = await arrived(id, entry.conversationID, entry.accountID) ? .sent : .unknown
+        let outcome: ApprovalOutcome = await arrived(entry.messageID ?? id, entry.conversationID, entry.accountID) ? .sent : .unknown
         record(id, outcome)
         return ApprovalResult(id: id, label: entry.label, outcome: outcome)
     }
@@ -77,14 +83,15 @@ actor ApprovalDesk {
         } catch { return .notSent(error as? VoiceFailure ?? .offline) }
         // The answer above took time, and the switch, the lock or the clock may have moved.
         if let refusal = await refusal(approval) { return .notSent(refusal) }
+        if approval.isRepeat, await arrived(approval.messageID, approval.conversationID, approval.accountID) { return .once }
         do {
-            try await gateway.send(VoiceSend(id: approval.id, accountID: approval.accountID,
+            try await gateway.send(VoiceSend(id: approval.messageID, accountID: approval.accountID,
                                              conversationID: approval.conversationID, text: approval.text))
             return .sent
         } catch {
             let failure = error as? VoiceFailure ?? .unconfirmed
             guard failure == .unconfirmed else { return .notSent(failure) }
-            return await arrived(approval.id, approval.conversationID, approval.accountID) ? .sent : .unknown
+            return await arrived(approval.messageID, approval.conversationID, approval.accountID) ? .sent : .unknown
         }
     }
 

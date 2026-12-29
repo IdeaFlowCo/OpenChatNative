@@ -1,56 +1,88 @@
 import CryptoKit
 import Foundation
 
-/// Survives a relaunch between a lost acknowledgement and the person saying it again.
-/// Holds a digest of the words, never the words.
+/// Which sends are unsettled. Survives a relaunch. Holds a digest of the words, never the words.
+///
+/// An id is reserved before anything leaves the device. It is given up only when its one and only attempt
+/// certainly never arrived. After any attempt with an unknown outcome the id stays, with no time limit, until
+/// OpenChat shows the message or accepts the id. Until then the same words to the same person mean the same message.
 actor VoiceMemory {
-    struct Attempt: Codable, Equatable { let id: String; let key: String; let at: Date }
+    /// `tries` is missing in files written before 0.5.0.
+    struct Attempt: Codable, Equatable { let id: String; let key: String; let at: Date; var tries: Int? }
     struct Heard: Codable, Equatable { let accountID: String; let conversationIDs: [String]; let at: Date }
     private struct State: Codable { var attempts: [Attempt] = []; var heard: Heard? }
 
+    /// How long “reply” remembers what was just read out.
     static let window: TimeInterval = 600
     private let url: URL
-    private var state: State
+    private var loaded: State?
 
-    init(url: URL) {
-        self.url = url
-        state = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(State.self, from: $0) } ?? State()
-    }
+    init(url: URL) { self.url = url }
 
     static func standard() -> VoiceMemory {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return VoiceMemory(url: folder.appendingPathComponent("openchat-voice.json"))
     }
 
-    /// Reserves an id before anything leaves the device. An unresolved identical send gets its original id back.
+    /// The same unsettled words get their original id back, however old it is.
     func reserve(accountID: String, conversationID: String, text: String, now: Date) throws -> (id: String, isRepeat: Bool) {
-        let key = Self.digest([accountID, conversationID, text])
-        state.attempts.removeAll { now.timeIntervalSince($0.at) > Self.window }
-        if let earlier = state.attempts.first(where: { $0.key == key }) { return (earlier.id, true) }
-        let attempt = Attempt(id: UUID().uuidString.lowercased(), key: key, at: now)
-        state.attempts.append(attempt)
-        do { try save() } catch {
-            state.attempts.removeAll { $0.id == attempt.id }
-            throw VoiceFailure.storage
+        var state = try load()
+        let key = Self.digest([accountID, conversationID, text]), before = state
+        if let index = state.attempts.firstIndex(where: { $0.key == key }) {
+            state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1
+        } else {
+            state.attempts.append(Attempt(id: UUID().uuidString.lowercased(), key: key, at: now, tries: 1))
         }
-        return (attempt.id, false)
+        do { try save(state) } catch { loaded = before; throw VoiceFailure.storage }
+        return (state.attempts.first { $0.key == key }!.id, before.attempts.contains { $0.key == key })
     }
 
-    /// Settled: arrived, or definitely refused. The same words may now be a new message.
-    func settle(_ id: String) {
-        state.attempts.removeAll { $0.id == id }
-        try? save()
+    /// OpenChat has the message. The same words are a new message from now on.
+    func settle(_ id: String) { forget { $0.id == id } }
+
+    /// This attempt certainly did not arrive. True if that settles the id, false if an earlier attempt is still unknown.
+    func giveUp(_ id: String) -> Bool {
+        guard let attempt = (try? load())?.attempts.first(where: { $0.id == id }), attempt.tries ?? 1 == 1 else { return false }
+        forget { $0.id == id }
+        return true
     }
 
-    func remember(_ heard: Heard?) { state.heard = heard; try? save() }
+    func isUnsettled(accountID: String, conversationID: String, text: String) -> Bool {
+        let key = Self.digest([accountID, conversationID, text])
+        return (try? load())?.attempts.contains { $0.key == key } ?? false
+    }
+    /// For failures that happen before the words are looked at. A day is long enough to still wonder about one.
+    func hasUnsettled(now: Date) -> Bool {
+        (try? load())?.attempts.contains { now.timeIntervalSince($0.at) < 86_400 } ?? false
+    }
+
+    private func forget(_ match: (Attempt) -> Bool) {
+        guard var state = try? load() else { return }
+        state.attempts.removeAll(where: match)
+        try? save(state)
+    }
+
+    func remember(_ heard: Heard?) {
+        guard var state = try? load() else { return }
+        state.heard = heard
+        try? save(state)
+    }
 
     func heard(accountID: String, now: Date) -> [String] {
-        guard let heard = state.heard, heard.accountID == accountID,
+        guard let heard = (try? load())?.heard, heard.accountID == accountID,
               now.timeIntervalSince(heard.at) <= Self.window else { return [] }
         return heard.conversationIDs
     }
 
-    private func save() throws {
+    /// An unreadable file is an error. Treating it as empty would forget an unsettled send and could deliver it twice.
+    private func load() throws -> State {
+        if let loaded { return loaded }
+        guard FileManager.default.fileExists(atPath: url.path) else { return State() }
+        do { loaded = try JSONDecoder().decode(State.self, from: Data(contentsOf: url)) } catch { throw VoiceFailure.storage }
+        return loaded!
+    }
+    private func save(_ state: State) throws {
+        loaded = state
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         var options: Data.WritingOptions = [.atomic]
         #if !os(macOS)

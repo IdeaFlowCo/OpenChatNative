@@ -40,7 +40,7 @@ import UserNotifications
         loading = true
         defer { loading = false }
         do {
-            directory = try await VoiceRuntime.messenger.gateway.directory()
+            directory = try await VoiceRuntime.messenger.directory()
             problem = nil
             VoiceRuntime.refreshSpokenNames()
         } catch {
@@ -145,7 +145,7 @@ struct DraftReview: View {
         .onAppear { if draft.people.count == 1 { choose(draft.people[0]) } else { ReadAloud.shared.say("Who should get it?") } }
         .onDisappear {
             ReadAloud.shared.stop()
-            if !answered { model.said = "Nothing was sent." }
+            if !answered { Task { model.said = await VoiceRuntime.messenger.cancelled() } }
         }
     }
     private func choose(_ one: VoiceRecipient) {
@@ -159,8 +159,8 @@ struct DraftReview: View {
         dismiss()
         Task {
             do {
-                try await VoiceRuntime.messenger.sendConfirmed(draft.text, to: person, accountID: draft.directory.accountID)
-                model.said = "Sent to \(draft.directory.label(person))."
+                model.said = try await VoiceRuntime.messenger.sendConfirmed(draft.text, to: person, accountID: draft.directory.accountID)
+                    .spoken(draft.directory.label(person))
             } catch { model.said = error.localizedDescription }
             await model.refresh()
         }
@@ -229,7 +229,7 @@ struct ThreadView: View {
     private func load() async {
         guard let account = model.directory?.accountID else { return }
         do { messages = try await VoiceRuntime.messenger.gateway.recent(conversationID: person.id, accountID: account, limit: 10) }
-        catch { note = error.localizedDescription; noteIsGood = false }
+        catch { note = await VoiceRuntime.messenger.honest(error).localizedDescription; noteIsGood = false }
     }
 
     private func send(_ text: String) async {
@@ -237,9 +237,8 @@ struct ThreadView: View {
         busy = true
         defer { busy = false }
         do {
-            try await VoiceRuntime.messenger.sendConfirmed(text, to: person, accountID: account)
+            note = try await VoiceRuntime.messenger.sendConfirmed(text, to: person, accountID: account).spoken(label)
             draft = ""
-            note = "Sent to \(label)."
             noteIsGood = true
             await load()
         } catch { note = error.localizedDescription; noteIsGood = false }

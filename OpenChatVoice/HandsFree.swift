@@ -37,8 +37,12 @@ struct HandsFreeNames: Codable, Equatable, Sendable {
 
 /// One yes, for one person and one set of words, usable once and only for a short time.
 struct Approval: Codable, Equatable, Sendable {
-    /// Also the message id, so the server collapses a repeat into one message.
+    /// Usable once.
     let id: String
+    /// The server collapses repeats of this into one message. It outlives the approval: see VoiceMemory.
+    var messageID: String
+    /// An earlier try with this message id may have arrived.
+    var isRepeat: Bool
     let accountID: String
     let conversationID: String
     /// The name the person heard before saying yes.
@@ -47,14 +51,13 @@ struct Approval: Codable, Equatable, Sendable {
     let approvedAt: Date
     let expiresAt: Date
 
-    init(id: String = UUID().uuidString.lowercased(), accountID: String, conversationID: String, label: String, text: String, approvedAt: Date) {
-        self.id = id; self.accountID = accountID; self.conversationID = conversationID
+    init(id: String = UUID().uuidString.lowercased(), messageID: String? = nil, isRepeat: Bool = false, accountID: String, conversationID: String, label: String, text: String, approvedAt: Date) {
+        self.id = id; self.messageID = messageID ?? id; self.isRepeat = isRepeat; self.accountID = accountID; self.conversationID = conversationID
         self.label = label; self.text = text; self.approvedAt = approvedAt
         expiresAt = approvedAt + HandsFree.lifetime
     }
 
-    var words: String { Self.digest([accountID, conversationID, text]) }
-    var digest: String { Self.digest([id, words, label, "\(approvedAt.timeIntervalSince1970)", "\(expiresAt.timeIntervalSince1970)"]) }
+    var digest: String { Self.digest([id, messageID, "\(isRepeat)", accountID, conversationID, text, label, "\(approvedAt.timeIntervalSince1970)", "\(expiresAt.timeIntervalSince1970)"]) }
     private static func digest(_ parts: [String]) -> String {
         SHA256.hash(data: Data(parts.map { "\($0.utf8.count):\($0)" }.joined().utf8)).map { String(format: "%02x", $0) }.joined()
     }
@@ -62,15 +65,18 @@ struct Approval: Codable, Equatable, Sendable {
 
 enum ApprovalOutcome: Codable, Equatable, Sendable {
     case sent
+    /// Settled a message that may already have been there. There is one copy.
+    case once
     case notSent(VoiceFailure)
     case unknown
 
     func spoken(_ label: String) -> String {
         switch self {
-        case .sent: "Sent to \(label)."
+        case .sent: VoiceMessenger.Delivery.sent.spoken(label)
+        case .once: VoiceMessenger.Delivery.once.spoken(label)
         case .notSent(.expired): "Your message to \(label) ran out of time before your iPhone could send it. Nothing was sent."
         case let .notSent(failure): "Your message to \(label): \(failure.spoken)"
-        case .unknown: "I can't tell whether your message to \(label) arrived. Check OpenChat before sending it again."
+        case .unknown: "I can't tell whether your message to \(label) arrived. It may already have been sent. If you say the same words again, OpenChat will keep only one copy."
         }
     }
 }
@@ -85,10 +91,11 @@ struct ApprovalResult: Codable, Equatable, Sendable {
 }
 
 /// What the Watch remembers: the allowed names, and what it queued. Never the words.
+/// Which message ids are still unsettled is VoiceMemory's job, shared with the ordinary actions.
 actor HandsFreeStore {
     struct Waiting: Codable, Equatable, Sendable {
         let id: String
-        let words: String
+        var messageID: String? // Missing before 0.5.0, when it was always the approval's own id.
         let label: String
         let expiresAt: Date
         var outcome: ApprovalOutcome?
@@ -116,22 +123,17 @@ actor HandsFreeStore {
 
     func add(_ approval: Approval) throws {
         var all = try queue().filter { approval.approvedAt.timeIntervalSince($0.expiresAt) < 86_400 }
-        all.append(Waiting(id: approval.id, words: approval.words, label: approval.label, expiresAt: approval.expiresAt))
+        all.append(Waiting(id: approval.id, messageID: approval.messageID, label: approval.label, expiresAt: approval.expiresAt))
         do { try write(all, to: queueFile, unlockedOnly: false) } catch { throw VoiceFailure.storage }
     }
     func drop(_ id: String) { try? write(queue().filter { $0.id != id }, to: queueFile, unlockedOnly: false) }
 
-    /// False for a result that is already known, or that this Watch never asked for.
-    @discardableResult func finish(_ result: ApprovalResult) -> Bool {
-        guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == result.id }), all[index].outcome == nil else { return false }
+    /// Nil for a result that is already known, or that this Watch never asked for.
+    func finish(_ result: ApprovalResult) -> Waiting? {
+        guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == result.id }), all[index].outcome == nil else { return nil }
         all[index].outcome = result.outcome
         try? write(all, to: queueFile, unlockedOnly: false)
-        return true
-    }
-
-    /// The same words to the same person with no answer yet.
-    func unanswered(_ approval: Approval) -> Waiting? {
-        (try? queue())?.last { $0.words == approval.words && $0.outcome == nil }
+        return all[index]
     }
 
     func status(now: Date) -> String? {
@@ -140,7 +142,7 @@ actor HandsFreeStore {
         return now < last.expiresAt ? Self.queued(last.label) : Self.noAnswer(last.label)
     }
     static func queued(_ label: String) -> String { "Queued on your iPhone for \(label). It isn't sent yet." }
-    static func noAnswer(_ label: String) -> String { "Your iPhone hasn't answered about your message to \(label). Check OpenChat before sending it again." }
+    static func noAnswer(_ label: String) -> String { "Your iPhone hasn't answered about your message to \(label). It may already have been sent. If you say the same words again, OpenChat will keep only one copy." }
 
     /// An unreadable file is an error, not an empty queue.
     private func queue() throws -> [Waiting] {
@@ -154,5 +156,16 @@ actor HandsFreeStore {
         options.insert(unlockedOnly ? .completeFileProtection : .completeFileProtectionUntilFirstUserAuthentication)
         #endif
         try JSONEncoder().encode(value).write(to: url, options: options)
+    }
+}
+
+extension VoiceMemory {
+    /// The answer to a queued approval, by the same rule as any other send.
+    func apply(_ outcome: ApprovalOutcome, to messageID: String) {
+        switch outcome {
+        case .sent, .once: settle(messageID)
+        case .notSent: _ = giveUp(messageID)
+        case .unknown: break
+        }
     }
 }

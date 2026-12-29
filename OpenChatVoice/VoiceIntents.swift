@@ -120,9 +120,9 @@ struct SendOpenChatMessageIntent: AppIntent {
 
     @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
-        let directory = try await voice.gateway.directory()
+        let directory = try await voice.directory()
         guard var person = directory.recipients.first(where: { $0.id == recipient.id }) else {
-            throw VoiceFailure.recipientGone(recipient.label)
+            throw await voice.honest(VoiceFailure.recipientGone(recipient.label))
         }
         guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         let namesakes = directory.soundalikes(of: person).filter(\.canPost)
@@ -136,8 +136,7 @@ struct SendOpenChatMessageIntent: AppIntent {
         }
         let label = directory.label(person)
         try await confirmSend(label: label, text: words)
-        try await voice.sendConfirmed(words, to: person, accountID: directory.accountID)
-        return "Sent to \(label)."
+        return try await voice.sendConfirmed(words, to: person, accountID: directory.accountID).spoken(label)
     }
 }
 
@@ -162,7 +161,7 @@ struct ReadOpenChatMessagesIntent: AppIntent {
 
     @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
-        let directory = try await voice.gateway.directory()
+        let directory = try await voice.directory()
         var only: VoiceRecipient?
         if let recipient {
             only = directory.recipients.first { $0.id == recipient.id }
@@ -195,7 +194,7 @@ struct ReplyOpenChatIntent: AppIntent {
 
     @MainActor private func run() async throws -> String {
         let voice = VoiceRuntime.messenger
-        let directory = try await voice.gateway.directory()
+        let directory = try await voice.directory()
         guard let words = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         if let handed = VoiceRuntime.handOver(try await candidates(voice, directory), words, directory) { return handed }
         let person: VoiceRecipient
@@ -218,8 +217,7 @@ struct ReplyOpenChatIntent: AppIntent {
         }
         let label = directory.label(person)
         try await confirmSend(label: label, text: words)
-        try await voice.sendConfirmed(words, to: person, accountID: directory.accountID)
-        return "Replied to \(label)."
+        return try await voice.sendConfirmed(words, to: person, accountID: directory.accountID).spoken(label, sent: "Replied to")
     }
 
     /// Everyone the reply could be for, so the app can ask when it isn't exactly one.

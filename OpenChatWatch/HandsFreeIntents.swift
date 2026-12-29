@@ -41,9 +41,12 @@ struct HandsFreeSendIntent: AppIntent {
     static var parameterSummary: some ParameterSummary { Summary("Send \(\.$text) to \(\.$allowed) hands-free") }
 
     @MainActor func perform() async throws -> some IntentResult & ProvidesDialog {
-        let store = HandsFreeStore.shared
+        do { return .result(dialog: "\(try await run())") } catch { throw await VoiceRuntime.messenger.honest(error) }
+    }
+
+    @MainActor private func run() async throws -> String {
         await WatchGateway.shared.takeNames()
-        let names = try await store.names()
+        let names = try await HandsFreeStore.shared.names()
 
         let named: AllowedPerson
         if let allowed { named = allowed } else { named = try await $allowed.requestValue("Who should get it?") }
@@ -62,15 +65,14 @@ struct HandsFreeSendIntent: AppIntent {
         guard let words = VoiceSend.clean(spoken) else { throw VoiceFailure.emptyText }
 
         let label = names.label(person)
-        func approval() -> Approval {
-            Approval(accountID: names.directory.accountID, conversationID: person.id, label: label, text: words, approvedAt: Date())
-        }
-        let again = await store.unanswered(approval()) != nil
-        try await confirmSend(label: label, text: words, first: again ? "Your iPhone hasn't answered about this same message yet. " : "")
+        let account = names.directory.accountID, memory = VoiceRuntime.messenger.memory
+        let again = await memory.isUnsettled(accountID: account, conversationID: person.id, text: words)
+        try await confirmSend(label: label, text: words, first: again ? "This may already have been sent. OpenChat will keep only one copy. " : "")
 
         // Only a yes gets here. The clock starts now, not when the question was asked.
-        try await WatchGateway.shared.queue(approval())
-        return .result(dialog: "\(HandsFreeStore.queued(label))")
+        try await WatchGateway.shared.queue(
+            Approval(accountID: account, conversationID: person.id, label: label, text: words, approvedAt: Date()), memory)
+        return HandsFreeStore.queued(label)
     }
 }
 
@@ -99,9 +101,18 @@ extension WatchGateway {
     }
 
     /// Hands the approval to the system, which delivers it when it can, with neither app in front.
-    func queue(_ approval: Approval) async throws {
-        guard await activated(), let data = try? JSONEncoder().encode(approval) else { throw VoiceFailure.phoneUnreachable }
-        try await HandsFreeStore.shared.add(approval)
+    func queue(_ yes: Approval, _ memory: VoiceMemory) async throws {
+        guard await activated() else { throw VoiceFailure.phoneUnreachable }
+        var approval = yes, data = Data()
+        (approval.messageID, approval.isRepeat) = try await memory.reserve(
+            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt)
+        do {
+            data = try JSONEncoder().encode(approval)
+            try await HandsFreeStore.shared.add(approval)
+        } catch {
+            _ = await memory.giveUp(approval.messageID)
+            throw VoiceFailure.storage
+        }
         WCSession.default.transferUserInfo([HandsFree.approvalField: data])
         voiceLog.notice("approval queued, \(WCSession.default.outstandingUserInfoTransfers.count) waiting")
         await Self.warnIfNoAnswer(approval)
@@ -115,7 +126,8 @@ extension WatchGateway {
     }
 
     func finish(_ result: ApprovalResult) async {
-        guard await HandsFreeStore.shared.finish(result) else { return }
+        guard let waiting = await HandsFreeStore.shared.finish(result) else { return }
+        await VoiceRuntime.messenger.memory.apply(result.outcome, to: waiting.messageID ?? waiting.id)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [result.id])
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [result.id])
     }

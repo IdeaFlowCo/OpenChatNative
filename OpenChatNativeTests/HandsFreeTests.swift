@@ -20,7 +20,8 @@ final class HandsFreeTests: XCTestCase {
     private let group = VoiceRecipient(id: "g1", name: "Lunch", isGroup: true)
     private var folder: URL!, clock = Clock(), phone = Phone()
 
-    override func setUp() { folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID())"); clock = Clock(); phone = Phone() }
+    override func setUp() { reset() }
+    private func reset() { folder = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID())"); clock = Clock(); phone = Phone() }
     override func tearDown() { try? FileManager.default.removeItem(at: folder) }
 
     private var people: VoiceDirectory { VoiceDirectory(accountID: "me", accountName: "Robin", recipients: [maya, alexA, alexB, group]) }
@@ -170,6 +171,19 @@ final class HandsFreeTests: XCTestCase {
         XCTAssertEqual(result?.outcome, .sent)
     }
 
+    func testRecordsFromEarlierVersionsStillWork() async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let now = clock.now.timeIntervalSinceReferenceDate
+        try Data(#"{"old":{"digest":"d","accountID":"me","conversationID":"c1","label":"Maya Chen","at":\#(now)}}"#.utf8).write(to: ledger)
+        let gateway = FakeGateway(people, stored: [VoiceMessage(id: "old", senderID: "me", senderName: "Me", text: "x", sentAt: nil)])
+        let settled = await desk(gateway).settleUnfinished()
+        XCTAssertEqual(settled.map(\.outcome), [.sent])
+        let memory = folder.appendingPathComponent("memory.json")
+        try Data(#"{"attempts":[{"id":"a","key":"k","at":0}]}"#.utf8).write(to: memory)
+        let fresh = try await VoiceMemory(url: memory).reserve(accountID: "me", conversationID: "c1", text: "hi", now: clock.now)
+        XCTAssertFalse(fresh.isRepeat)
+    }
+
     func testDamagedLedgerSendsNothing() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: ledger)
@@ -178,6 +192,77 @@ final class HandsFreeTests: XCTestCase {
         XCTAssertEqual(result?.outcome, .notSent(.storage))
         let calls = await gateway.calls
         XCTAssertEqual(calls, [])
+    }
+
+    // MARK: One copy, across tries and across the two ways of sending
+
+    /// What WatchGateway.queue does with the Watch's own record, without the link.
+    private func queued(_ memory: VoiceMemory, _ text: String = "On my way") async throws -> Approval {
+        var approval = yes("c1", "Maya Chen", text)
+        (approval.messageID, approval.isRepeat) = try await memory.reserve(accountID: "me", conversationID: "c1", text: text, now: clock.now)
+        return approval
+    }
+
+    func testRepeatedApprovalAfterALostAnswerKeepsOneCopy() async throws {
+        for failure in [VoiceFailure.offline, .signedOut, .phoneLocked, .expired] {
+            reset()
+            let watch = VoiceMemory(url: folder.appendingPathComponent("watch.json")), gateway = FakeGateway(people)
+            await gateway.set(faults: [.afterStoring], readsFail: true)
+            let first = try await queued(watch), lost = await desk(gateway).handle(first)
+            XCTAssertEqual(lost?.outcome, .unknown)
+            await watch.apply(lost!.outcome, to: first.messageID)
+
+            let second = try await queued(watch)
+            XCTAssertNotEqual(second.id, first.id)
+            XCTAssertEqual(second.messageID, first.messageID)
+            switch failure {
+            case .phoneLocked: phone.unlocked = false
+            case .expired: clock.advance(400)
+            default: await gateway.set(directoryFails: failure)
+            }
+            let down = await desk(gateway).handle(second)
+            XCTAssertEqual(down?.outcome, .unknown, "\(failure)")
+            XCTAssertFalse(down!.spoken.contains("Nothing was sent"))
+            await watch.apply(down!.outcome, to: second.messageID)
+
+            phone.unlocked = true
+            await gateway.set(directoryFails: nil); await gateway.set(faults: [])
+            let third = try await queued(watch), back = await desk(gateway).handle(third)
+            XCTAssertEqual(back?.outcome, .once)
+            await watch.apply(back!.outcome, to: third.messageID)
+            let stored = await gateway.stored.count, unsettled = await watch.hasUnsettled(now: clock.now)
+            XCTAssertEqual(stored, 1, "\(failure)")
+            XCTAssertFalse(unsettled)
+        }
+    }
+
+    /// Lost through the ordinary Send button, then said hands-free, and the other way round.
+    func testBothWaysOfSendingShareOneID() async throws {
+        let watch = VoiceMemory(url: folder.appendingPathComponent("watch.json")), gateway = FakeGateway(people)
+        let clock = clock, button = VoiceMessenger(gateway: gateway, memory: watch, now: { clock.now })
+        await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+        _ = try? await button.sendConfirmed("On my way", to: maya, accountID: "me")
+        await gateway.set(faults: [])
+        let spoken = await desk(gateway).handle(try await queued(watch))
+        XCTAssertEqual(spoken?.outcome, .once)
+
+        let waiting = try await queued(watch, "Second") // Queued, and the iPhone has not seen it yet.
+        try await button.sendConfirmed("Second", to: maya, accountID: "me")
+        let late = await desk(gateway).handle(waiting)
+        XCTAssertNotNil(late)
+        let stored = await gateway.stored.map(\.text)
+        XCTAssertEqual(stored, ["On my way", "Second"])
+    }
+
+    func testARefusedFirstApprovalFreesTheWords() async throws {
+        let watch = VoiceMemory(url: folder.appendingPathComponent("watch.json"))
+        phone.unlocked = false
+        let first = try await queued(watch), refused = await desk(FakeGateway(people)).handle(first)
+        XCTAssertEqual(refused?.outcome, .notSent(.phoneLocked))
+        await watch.apply(refused!.outcome, to: first.messageID)
+        let next = try await queued(watch)
+        XCTAssertFalse(next.isRepeat)
+        XCTAssertNotEqual(next.messageID, first.messageID)
     }
 
     // MARK: What the Watch keeps
@@ -201,14 +286,13 @@ final class HandsFreeTests: XCTestCase {
         try await store.add(approval)
         let waiting = await store.status(now: clock.now), silent = await store.status(now: clock.now + 301)
         XCTAssertEqual(waiting, "Queued on your iPhone for Maya Chen. It isn't sent yet.")
-        XCTAssertEqual(silent, "Your iPhone hasn't answered about your message to Maya Chen. Check OpenChat before sending it again.")
-        let same = await store.unanswered(yes()), different = await store.unanswered(yes("c1", "Maya Chen", "Other"))
-        XCTAssertNotNil(same); XCTAssertNil(different)
+        XCTAssertEqual(silent, HandsFreeStore.noAnswer("Maya Chen"))
+        XCTAssertFalse(silent!.contains("Nothing was sent"))
         let result = ApprovalResult(id: approval.id, label: approval.label, outcome: .sent)
         let first = await store.finish(result), second = await store.finish(result)
-        XCTAssertTrue(first); XCTAssertFalse(second)
-        let sent = await store.status(now: clock.now), answered = await store.unanswered(yes())
-        XCTAssertEqual(sent, "Sent to Maya Chen."); XCTAssertNil(answered)
+        XCTAssertEqual(first?.messageID, approval.messageID); XCTAssertNil(second)
+        let sent = await store.status(now: clock.now)
+        XCTAssertEqual(sent, "Sent to Maya Chen.")
         let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
         for file in files { XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("On my way")) }
     }
