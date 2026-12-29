@@ -21,7 +21,7 @@ let package = Package(
                 .product(name: "SocketIO", package: "socket.io-client-swift"),
             ],
             path: "OpenChatNative",
-            exclude: ["App", "Features", "Resources", "UI"]
+            exclude: ["App", "Features", "Resources", "UI", "Voice"]
         ),
     ]
 )

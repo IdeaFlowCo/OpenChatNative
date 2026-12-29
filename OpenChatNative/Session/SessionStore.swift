@@ -99,12 +99,14 @@ final class SessionStore: ObservableObject {
         let clean = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw SendError.empty }
 
+        // One id for both routes, so a lost socket acknowledgement cannot become a second message.
+        let id = UUID().uuidString.lowercased()
         if let socket, socket.isConnected {
-            do { return try await socket.send(clean, conversationID: conversationID) }
+            do { return try await socket.send(clean, conversationID: conversationID, id: id) }
             catch { /* REST remains a deliberate offline/reconnect fallback. */ }
         }
         guard let api else { throw APIError.notAuthenticated }
-        return try await api.sendMessage(clean, conversationID: conversationID)
+        return try await api.sendMessage(clean, conversationID: conversationID, id: id)
     }
 
     private func authenticate(_ operation: () async throws -> AuthResponse) async {
@@ -172,7 +174,9 @@ final class SessionStore: ObservableObject {
             lastMessagePreview: message.content,
             lastMessageAt: message.createdAt,
             updatedAt: existing.updatedAt,
-            createdAt: existing.createdAt
+            createdAt: existing.createdAt,
+            unreadCount: existing.unreadCount,
+            canPost: existing.canPost
         )
         conversations.remove(at: index)
         conversations.insert(updated, at: 0)

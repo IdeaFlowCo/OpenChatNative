@@ -45,6 +45,8 @@ struct Conversation: Codable, Identifiable, Hashable, Sendable {
     let lastMessageAt: String?
     let updatedAt: String?
     let createdAt: String?
+    var unreadCount: Int? = nil
+    var canPost: Bool? = nil
 
     func displayTitle(currentUserID: String?) -> String {
         let explicit = title?.trimmingCharacters(in: .whitespacesAndNewlines)

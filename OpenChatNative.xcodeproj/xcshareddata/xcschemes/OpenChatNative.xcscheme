@@ -51,6 +51,17 @@
                ReferencedContainer = "container:OpenChatNative.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "ADF6E873F6ED28D9746D8732"
+               BuildableName = "OpenChatSiriUITests.xctest"
+               BlueprintName = "OpenChatSiriUITests"
+               ReferencedContainer = "container:OpenChatNative.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

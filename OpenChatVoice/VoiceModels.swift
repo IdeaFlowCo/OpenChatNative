@@ -1,0 +1,135 @@
+import Foundation
+
+/// One conversation a person can name out loud. `id` is the conversation id.
+struct VoiceRecipient: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    /// Tells apart people who share a name. Email when known.
+    let detail: String?
+    let isGroup: Bool
+    let unread: Int
+    let canPost: Bool
+
+    init(id: String, name: String, detail: String? = nil, isGroup: Bool = false, unread: Int = 0, canPost: Bool = true) {
+        self.id = id; self.name = name; self.detail = detail
+        self.isGroup = isGroup; self.unread = unread; self.canPost = canPost
+    }
+}
+
+struct VoiceDirectory: Codable, Equatable, Sendable {
+    let accountID: String
+    let accountName: String
+    let recipients: [VoiceRecipient]
+
+    /// Everyone whose spoken name is the same as this recipient's.
+    func namesakes(of recipient: VoiceRecipient) -> [VoiceRecipient] {
+        recipients.filter { SpokenName.key($0.name) == SpokenName.key(recipient.name) }
+    }
+
+    /// Everyone this recipient's name could mean when said aloud, including a longer name that starts with it.
+    func soundalikes(of recipient: VoiceRecipient) -> [VoiceRecipient] { matches(recipient.name) }
+
+    /// The name as spoken and shown. Adds a distinguishing detail only when two people share a name.
+    func label(_ recipient: VoiceRecipient) -> String {
+        guard namesakes(of: recipient).count > 1 else { return recipient.name }
+        return "\(recipient.name) (\(recipient.detail ?? "chat ending \(recipient.id.suffix(4))"))"
+    }
+
+    /// All plausible matches. Never picks one: more than one result means ask.
+    func matches(_ spoken: String) -> [VoiceRecipient] {
+        let query = SpokenName.tokens(spoken)
+        guard !query.isEmpty else { return [] }
+        let key = query.joined(separator: " ")
+        let labelled = recipients.filter { namesakes(of: $0).count > 1 && SpokenName.key(label($0)) == key }
+        if !labelled.isEmpty { return labelled }
+        let whole = recipients.filter { SpokenName.key($0.name) == key }
+        // "Maya" may be one person's entire name and another's first name. That is still ambiguous.
+        let partial = recipients.filter { recipient in
+            let words = SpokenName.tokens(recipient.name)
+            return query.allSatisfy(words.contains)
+        }
+        if query.count == 1, !partial.isEmpty { return partial }
+        if !whole.isEmpty { return whole }
+        if !partial.isEmpty { return partial }
+        guard key.count >= 3 else { return [] }
+        return recipients.filter { recipient in
+            let words = SpokenName.tokens(recipient.name)
+            return query.allSatisfy { part in words.contains { $0.hasPrefix(part) } }
+        }
+    }
+}
+
+enum SpokenName {
+    static func tokens(_ value: String) -> [String] {
+        value.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+    }
+    static func key(_ value: String) -> String { tokens(value).joined(separator: " ") }
+}
+
+struct VoiceMessage: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let senderID: String
+    let senderName: String
+    let text: String
+    let sentAt: Date?
+}
+
+/// A send the person has already confirmed. `id` is the server's idempotency key.
+struct VoiceSend: Codable, Equatable, Sendable {
+    static let maximumLength = 2000
+    let id: String
+    let accountID: String
+    let conversationID: String
+    let text: String
+
+    static func clean(_ input: String) -> String? {
+        let text = input.replacingOccurrences(of: "\u{FFFC}", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty || text.count > maximumLength ? nil : text
+    }
+}
+
+enum VoiceFailure: Error, Codable, Equatable, Sendable {
+    // Nothing was sent.
+    case signedOut
+    case phoneUnreachable
+    case phoneLocked
+    case offline
+    case accountChanged
+    case emptyText
+    case recipientGone(String)
+    case rejected(String)
+    case storage
+    // The request may or may not have arrived.
+    case unconfirmed
+
+    var spoken: String {
+        switch self {
+        case .signedOut: "Open OpenChat on your iPhone and sign in first. Nothing was sent."
+        case .phoneUnreachable: "I can't reach OpenChat on your iPhone. Nothing was sent."
+        case .phoneLocked: "Your iPhone is locked, so OpenChat did nothing. Unlock it, or allow Watch use while locked in OpenChat on your iPhone."
+        case .offline: "OpenChat is offline. Nothing was sent."
+        case .accountChanged: "The OpenChat account on your iPhone changed. Nothing was sent. Please start again."
+        case .emptyText: "The message is empty or too long. Nothing was sent."
+        case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more. Nothing was sent."
+        case let .rejected(reason): "OpenChat didn't accept that: \(reason) Nothing was sent."
+        case .storage: "OpenChat couldn't save the request safely, so nothing was sent."
+        case .unconfirmed: "I couldn't confirm that it arrived. If you send the same words again within ten minutes, OpenChat will not deliver them twice."
+        }
+    }
+}
+
+extension VoiceFailure: LocalizedError, CustomLocalizedStringResourceConvertible {
+    var errorDescription: String? { spoken }
+    var localizedStringResource: LocalizedStringResource { "\(spoken)" }
+}
+
+/// What voice needs from OpenChat. The iPhone answers from its own signed-in session. The Watch relays to it.
+protocol VoiceGateway: Sendable {
+    func directory() async throws -> VoiceDirectory
+    func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage]
+    func send(_ request: VoiceSend) async throws
+    func markRead(conversationID: String, accountID: String) async throws
+}

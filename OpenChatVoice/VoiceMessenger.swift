@@ -1,0 +1,102 @@
+import Foundation
+
+/// The rules every voice route shares: Siri on iPhone, Siri on Watch, and the Watch app's own buttons.
+struct VoiceMessenger: Sendable {
+    enum ReplyTarget: Equatable { case one(VoiceRecipient), choose([VoiceRecipient]), nobody }
+    struct Reading: Equatable { let spoken: String; let recipients: [VoiceRecipient] }
+
+    let gateway: any VoiceGateway
+    let memory: VoiceMemory
+    var now: @Sendable () -> Date = { Date() }
+
+    // MARK: Sending
+
+    static func confirmation(label: String, text: String) -> String { "Send to \(label): “\(text)”?" }
+
+    /// Call only after the person has confirmed this recipient and these words.
+    func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws {
+        guard let text = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
+        guard recipient.canPost else { throw VoiceFailure.rejected("Only admins can post in \(recipient.name).") }
+        let (id, isRepeat) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
+        let request = VoiceSend(id: id, accountID: accountID, conversationID: recipient.id, text: text)
+        do {
+            if isRepeat, await arrived(request) {
+                await memory.settle(id)
+                return
+            }
+            try await deliver(request)
+            await memory.settle(id)
+        } catch {
+            let failure = error as? VoiceFailure ?? .unconfirmed
+            // Keep the id only while the outcome is unknown.
+            if failure != .unconfirmed { await memory.settle(id) }
+            throw failure
+        }
+    }
+
+    private func deliver(_ request: VoiceSend) async throws {
+        do { try await gateway.send(request) } catch {
+            guard (error as? VoiceFailure ?? .unconfirmed) == .unconfirmed else { throw error }
+            // Look before resending. The server collapses a repeated id into one message,
+            // but a needless resend can still wake its assistant twice.
+            if await arrived(request) { return }
+            // The first attempt may still be in flight, so any failure here stays unconfirmed.
+            do { try await gateway.send(request) } catch { throw VoiceFailure.unconfirmed }
+        }
+    }
+
+    private func arrived(_ request: VoiceSend) async -> Bool {
+        let recent = try? await gateway.recent(conversationID: request.conversationID, accountID: request.accountID, limit: 20)
+        return recent?.contains { $0.id == request.id } ?? false
+    }
+
+    // MARK: Hearing
+
+    func read(from only: VoiceRecipient? = nil, in directory: VoiceDirectory) async throws -> Reading {
+        let waiting = directory.recipients.filter { $0.unread > 0 && (only == nil || $0.id == only?.id) }
+        guard !waiting.isEmpty else {
+            return Reading(spoken: only.map { "No unread messages from \(directory.label($0))." }
+                ?? "You have no unread OpenChat messages.", recipients: [])
+        }
+        var parts: [String] = []
+        let chosen = Array(waiting.prefix(3))
+        for recipient in chosen {
+            let messages = try await gateway.recent(conversationID: recipient.id, accountID: directory.accountID, limit: 20)
+                .filter { $0.senderID != directory.accountID }
+            let shown = messages.suffix(min(recipient.unread, 3))
+            let label = directory.label(recipient)
+            var line = shown.map { message in
+                (recipient.isGroup ? "In \(label), \(message.senderName) says: " : "\(label) says: ") + Self.speakable(message.text)
+            }.joined(separator: " ")
+            if recipient.unread > shown.count {
+                let more = recipient.unread - shown.count
+                line += " \(more) earlier \(more == 1 ? "message" : "messages") not read out."
+            }
+            parts.append(line)
+        }
+        if waiting.count > chosen.count {
+            let more = waiting.count - chosen.count
+            parts.append("\(more) more \(more == 1 ? "conversation has" : "conversations have") unread messages.")
+        }
+        await memory.remember(.init(accountID: directory.accountID, conversationIDs: chosen.map(\.id), at: now()))
+        return Reading(spoken: parts.joined(separator: " "), recipients: chosen)
+    }
+
+    static func speakable(_ text: String) -> String {
+        let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if flat.isEmpty { return "an attachment." }
+        if flat.count > 240 { return flat.prefix(240) + "… The rest is in OpenChat." }
+        return ".!?…".contains(flat.last!) ? flat : flat + "."
+    }
+
+    /// Who "reply" means. Only a single conversation just read aloud, or the only unread one, is certain.
+    func replyTarget(in directory: VoiceDirectory) async -> ReplyTarget {
+        let heard = await memory.heard(accountID: directory.accountID, now: now())
+        let recent = directory.recipients.filter { heard.contains($0.id) && $0.canPost }
+        if recent.count == 1 { return .one(recent[0]) }
+        if recent.count > 1 { return .choose(recent) }
+        let unread = directory.recipients.filter { $0.unread > 0 && $0.canPost }
+        if unread.count == 1 { return .one(unread[0]) }
+        return unread.isEmpty ? .nobody : .choose(unread)
+    }
+}

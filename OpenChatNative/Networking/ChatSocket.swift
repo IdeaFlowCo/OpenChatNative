@@ -49,9 +49,9 @@ final class ChatSocket: ObservableObject {
         socket.emit("conversation:leave", conversationID)
     }
 
-    func send(_ content: String, conversationID: String) async throws -> Message {
+    func send(_ content: String, conversationID: String, id: String) async throws -> Message {
         guard isConnected else { throw SocketError.notConnected }
-        let payload: [String: Any] = ["conversationId": conversationID, "content": content]
+        let payload: [String: Any] = ["id": id, "conversationId": conversationID, "content": content]
 
         return try await withCheckedThrowingContinuation { continuation in
             socket.emitWithAck("message:send", payload)

@@ -9,16 +9,34 @@
 /* Begin PBXBuildFile section */
 		0FC67120A6F9AC0C4F5446BB /* ChatSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */; };
 		1400E37828390492581B2595 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7FE80CE3AAA059F5591B831 /* ChatView.swift */; };
+		1771B07F1C9E7756C8CC6CEF /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		1C80EA64407FDFEEBF6AF073 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4C12BF3A70091BD062193E /* ConversationListView.swift */; };
 		2C33558ED0B45A9B8FB6F4BE /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3507B5A372DAC7C27684E0 /* APIClient.swift */; };
 		2D2454EF036D1E387BFC0B94 /* SocketIO in Frameworks */ = {isa = PBXBuildFile; productRef = 7E51D4C4D76801FEC7C4CAD0 /* SocketIO */; };
+		3165EF023EAD65B8BB39002F /* PhoneVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCF230E6FCEF0F46A150ED9 /* PhoneVoice.swift */; };
 		31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525747BD1B7FF821ED224C19 /* SessionStore.swift */; };
+		43BB28880CF8977C777B9C19 /* VoiceMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */; };
+		57B453E95A19743D5D476CAE /* VoiceWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47514468DF255FC8BDCF5E0A /* VoiceWire.swift */; };
 		58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */; };
+		69624AF5F333EEB4B97A4759 /* VoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */; };
 		6B755FD7B56D83123C01D7DF /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */; };
+		85260EB23D3BBFFFB2E4DE82 /* OpenChatWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0127E0DF8ADC04D2B2750435 /* OpenChatWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		9A99D367A7E589C815DC3588 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B7311003FBEE28A5F7229F /* ChatModels.swift */; };
 		A1D6D63206BA7ACD7219EDC8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AE9690BF7E1951F40C167805 /* Assets.xcassets */; };
+		A5CF591F32782B79A9783CBF /* SimulatorFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08FEF074701A085DB204F83F /* SimulatorFixture.swift */; };
+		A60828ABEB87BFB27331F076 /* VoiceMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */; };
+		AE8128A057465D8385E55054 /* VoiceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */; };
+		B636D89D4E649D6A9D639292 /* OpenChatWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */; };
+		C4A111CE6FCAA409669DE772 /* VoiceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */; };
+		D0A19D51007B1FA195C6E240 /* ShortcutsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAF4B716E9DB0DA734817B3E /* ShortcutsTests.swift */; };
+		D134668AABEE111B72269784 /* SiriTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */; };
+		D1EC73BA0665CDFCD2FA98E0 /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD059F399E502EAE205839F /* LoginView.swift */; };
+		E1AE043C2FD628E1279DE852 /* WatchGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287087C3A57163B17D448564 /* WatchGateway.swift */; };
 		E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */; };
+		E821AA51FA39E1DEF7413119 /* VoiceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728EBE665B09FA36B8896313 /* VoiceIntents.swift */; };
+		E941CBF903870648C9CAF541 /* VoiceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728EBE665B09FA36B8896313 /* VoiceIntents.swift */; };
+		ED69B6C75058826F1306D6A4 /* VoiceWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47514468DF255FC8BDCF5E0A /* VoiceWire.swift */; };
 		F181FE8B79515AA21E45C63C /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F967E67129F03AC9A1638B /* AvatarView.swift */; };
 /* End PBXBuildFile section */
 
@@ -30,23 +48,65 @@
 			remoteGlobalIDString = 87DDB65C56AB5974D54462F9;
 			remoteInfo = OpenChatNative;
 		};
+		61EEBDAA54498E511D2D3F6D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A11C557D968EC5A16904FFC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 87DDB65C56AB5974D54462F9;
+			remoteInfo = OpenChatNative;
+		};
+		74D7A4A712C8A2925D153C00 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A11C557D968EC5A16904FFC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A2E593DEBE681C270F93675D;
+			remoteInfo = OpenChatWatch;
+		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		50E3E095BB8C1EEA5A08D6DB /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				85260EB23D3BBFFFB2E4DE82 /* OpenChatWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0127E0DF8ADC04D2B2750435 /* OpenChatWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenChatWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		08F967E67129F03AC9A1638B /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
+		08FEF074701A085DB204F83F /* SimulatorFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimulatorFixture.swift; sourceTree = "<group>"; };
+		287087C3A57163B17D448564 /* WatchGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchGateway.swift; sourceTree = "<group>"; };
 		2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModelsTests.swift; sourceTree = "<group>"; };
+		47514468DF255FC8BDCF5E0A /* VoiceWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceWire.swift; sourceTree = "<group>"; };
 		525747BD1B7FF821ED224C19 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSocket.swift; sourceTree = "<group>"; };
 		5E3507B5A372DAC7C27684E0 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		728EBE665B09FA36B8896313 /* VoiceIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntents.swift; sourceTree = "<group>"; };
+		7780BD65051F4036CC860546 /* VoiceMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMemory.swift; sourceTree = "<group>"; };
+		7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModels.swift; sourceTree = "<group>"; };
+		8AD10214ACE79FE5AB6267CC /* OpenChatSiriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatSiriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		94B7311003FBEE28A5F7229F /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
 		98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTests.swift; sourceTree = "<group>"; };
+		9CCF230E6FCEF0F46A150ED9 /* PhoneVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneVoice.swift; sourceTree = "<group>"; };
 		9E4C12BF3A70091BD062193E /* ConversationListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationListView.swift; sourceTree = "<group>"; };
 		AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChatNativeApp.swift; sourceTree = "<group>"; };
 		AE9690BF7E1951F40C167805 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AECD04579E3A4C82EF710A25 /* OpenChatNative.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenChatNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7FE80CE3AAA059F5591B831 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
+		C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTests.swift; sourceTree = "<group>"; };
 		DDD059F399E502EAE205839F /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChatWatchApp.swift; sourceTree = "<group>"; };
+		FAF4B716E9DB0DA734817B3E /* ShortcutsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsTests.swift; sourceTree = "<group>"; };
+		FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMessenger.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -75,8 +135,19 @@
 			children = (
 				AECD04579E3A4C82EF710A25 /* OpenChatNative.app */,
 				98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */,
+				8AD10214ACE79FE5AB6267CC /* OpenChatSiriUITests.xctest */,
+				0127E0DF8ADC04D2B2750435 /* OpenChatWatch.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		38FE9582A662178C45844ACC /* OpenChatWatch */ = {
+			isa = PBXGroup;
+			children = (
+				EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */,
+				287087C3A57163B17D448564 /* WatchGateway.swift */,
+			);
+			path = OpenChatWatch;
 			sourceTree = "<group>";
 		};
 		4042ADA4669BB4483723BE4D /* App */ = {
@@ -100,6 +171,9 @@
 			children = (
 				AB5CEC5E38745A1727C190B7 /* OpenChatNative */,
 				7490ADF9293B8B2D1A4923BB /* OpenChatNativeTests */,
+				E0434A6A52C44EAB5F5BC126 /* OpenChatSiriUITests */,
+				F0158C6C1F6D949A5D795978 /* OpenChatVoice */,
+				38FE9582A662178C45844ACC /* OpenChatWatch */,
 				193B6FA2875844BCDED18FEF /* Products */,
 			);
 			sourceTree = "<group>";
@@ -124,6 +198,7 @@
 			isa = PBXGroup;
 			children = (
 				2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */,
+				9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */,
 			);
 			path = OpenChatNativeTests;
 			sourceTree = "<group>";
@@ -165,6 +240,7 @@
 				73336B79B564FEF04E6C6BC7 /* Resources */,
 				8C9362CF162A3C1627998CA2 /* Session */,
 				9FC4445F5CFECC6046BFB4A6 /* UI */,
+				BDA3D37B994D361696CE862A /* Voice */,
 			);
 			path = OpenChatNative;
 			sourceTree = "<group>";
@@ -175,6 +251,15 @@
 				C7FE80CE3AAA059F5591B831 /* ChatView.swift */,
 			);
 			path = Chat;
+			sourceTree = "<group>";
+		};
+		BDA3D37B994D361696CE862A /* Voice */ = {
+			isa = PBXGroup;
+			children = (
+				9CCF230E6FCEF0F46A150ED9 /* PhoneVoice.swift */,
+				08FEF074701A085DB204F83F /* SimulatorFixture.swift */,
+			);
+			path = Voice;
 			sourceTree = "<group>";
 		};
 		CC484432E2C0852855615A06 /* Auth */ = {
@@ -191,6 +276,27 @@
 				2E9597B1FB878FDBE0CE1087 /* KeychainStore.swift */,
 			);
 			path = Persistence;
+			sourceTree = "<group>";
+		};
+		E0434A6A52C44EAB5F5BC126 /* OpenChatSiriUITests */ = {
+			isa = PBXGroup;
+			children = (
+				FAF4B716E9DB0DA734817B3E /* ShortcutsTests.swift */,
+				C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */,
+			);
+			path = OpenChatSiriUITests;
+			sourceTree = "<group>";
+		};
+		F0158C6C1F6D949A5D795978 /* OpenChatVoice */ = {
+			isa = PBXGroup;
+			children = (
+				728EBE665B09FA36B8896313 /* VoiceIntents.swift */,
+				7780BD65051F4036CC860546 /* VoiceMemory.swift */,
+				FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */,
+				7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */,
+				47514468DF255FC8BDCF5E0A /* VoiceWire.swift */,
+			);
+			path = OpenChatVoice;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -221,10 +327,12 @@
 				480332E388DB721E494A6EE1 /* Sources */,
 				49E33FA36F197A63EE504C37 /* Resources */,
 				83FCF93E2C442179575C8B1B /* Frameworks */,
+				50E3E095BB8C1EEA5A08D6DB /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A2A0B7116D73206DF669AE2F /* PBXTargetDependency */,
 			);
 			name = OpenChatNative;
 			packageProductDependencies = (
@@ -233,6 +341,41 @@
 			productName = OpenChatNative;
 			productReference = AECD04579E3A4C82EF710A25 /* OpenChatNative.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A2E593DEBE681C270F93675D /* OpenChatWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00EE73D6022EA4EAA2214E41 /* Build configuration list for PBXNativeTarget "OpenChatWatch" */;
+			buildPhases = (
+				F56DDE0F4DEA42332F56562B /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenChatWatch;
+			packageProductDependencies = (
+			);
+			productName = OpenChatWatch;
+			productReference = 0127E0DF8ADC04D2B2750435 /* OpenChatWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		ADF6E873F6ED28D9746D8732 /* OpenChatSiriUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE0E5A49943698923EE9FC48 /* Build configuration list for PBXNativeTarget "OpenChatSiriUITests" */;
+			buildPhases = (
+				A61AF8657DFAC6FFC307C976 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				469702CE418D420F6301C172 /* PBXTargetDependency */,
+			);
+			name = OpenChatSiriUITests;
+			packageProductDependencies = (
+			);
+			productName = OpenChatSiriUITests;
+			productReference = 8AD10214ACE79FE5AB6267CC /* OpenChatSiriUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 /* End PBXNativeTarget section */
 
@@ -250,6 +393,15 @@
 					87DDB65C56AB5974D54462F9 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Automatic;
+					};
+					A2E593DEBE681C270F93675D = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					ADF6E873F6ED28D9746D8732 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 87DDB65C56AB5974D54462F9;
 					};
 				};
 			};
@@ -272,6 +424,8 @@
 			targets = (
 				87DDB65C56AB5974D54462F9 /* OpenChatNative */,
 				76F98B9A3BA55EE705AC404E /* OpenChatNativeTests */,
+				ADF6E873F6ED28D9746D8732 /* OpenChatSiriUITests */,
+				A2E593DEBE681C270F93675D /* OpenChatWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -301,7 +455,14 @@
 				6B755FD7B56D83123C01D7DF /* KeychainStore.swift in Sources */,
 				D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */,
 				58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */,
+				3165EF023EAD65B8BB39002F /* PhoneVoice.swift in Sources */,
 				31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */,
+				A5CF591F32782B79A9783CBF /* SimulatorFixture.swift in Sources */,
+				E821AA51FA39E1DEF7413119 /* VoiceIntents.swift in Sources */,
+				1771B07F1C9E7756C8CC6CEF /* VoiceMemory.swift in Sources */,
+				A60828ABEB87BFB27331F076 /* VoiceMessenger.swift in Sources */,
+				C4A111CE6FCAA409669DE772 /* VoiceModels.swift in Sources */,
+				ED69B6C75058826F1306D6A4 /* VoiceWire.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -310,12 +471,47 @@
 			buildActionMask = 2147483647;
 			files = (
 				E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */,
+				69624AF5F333EEB4B97A4759 /* VoiceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A61AF8657DFAC6FFC307C976 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D0A19D51007B1FA195C6E240 /* ShortcutsTests.swift in Sources */,
+				D134668AABEE111B72269784 /* SiriTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F56DDE0F4DEA42332F56562B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B636D89D4E649D6A9D639292 /* OpenChatWatchApp.swift in Sources */,
+				E941CBF903870648C9CAF541 /* VoiceIntents.swift in Sources */,
+				D1EC73BA0665CDFCD2FA98E0 /* VoiceMemory.swift in Sources */,
+				43BB28880CF8977C777B9C19 /* VoiceMessenger.swift in Sources */,
+				AE8128A057465D8385E55054 /* VoiceModels.swift in Sources */,
+				57B453E95A19743D5D476CAE /* VoiceWire.swift in Sources */,
+				E1AE043C2FD628E1279DE852 /* WatchGateway.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		469702CE418D420F6301C172 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 87DDB65C56AB5974D54462F9 /* OpenChatNative */;
+			targetProxy = 61EEBDAA54498E511D2D3F6D /* PBXContainerItemProxy */;
+		};
+		A2A0B7116D73206DF669AE2F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilter = ios;
+			target = A2E593DEBE681C270F93675D /* OpenChatWatch */;
+			targetProxy = 74D7A4A712C8A2925D153C00 /* PBXContainerItemProxy */;
+		};
 		FF6D5A17EE4FA6DD3B815A01 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 87DDB65C56AB5974D54462F9 /* OpenChatNative */;
@@ -324,6 +520,23 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0F2DCFCB30FEF6C18C3580A3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jacobcole.openchat.siri-tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OpenChatNative;
+			};
+			name = Debug;
+		};
 		132D96F3F03C31B5819674FE /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -411,16 +624,34 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
+				OC_BUILD_TIME_UTC = "";
+				OC_CHANNEL = development;
+				OC_SOURCE_REVISION = "";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Release;
+		};
+		80EF2EDDC6A9089B4C2FC398 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OpenChatWatch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat.watchkitapp;
+				PRODUCT_NAME = OpenChatWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
 		};
 		83DB5B4387132A7272844837 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -438,6 +669,38 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/OpenChatNative.app/OpenChatNative";
 			};
 			name = Debug;
+		};
+		8887BEFDFF9135D8B4AB1F96 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.jacobcole.openchat.siri-tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = OpenChatNative;
+			};
+			name = Release;
+		};
+		9CE73E1E1DB56A903845ECA6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = OpenChatWatch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.jacobcole.openchat.watchkitapp;
+				PRODUCT_NAME = OpenChatWatch;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
 		};
 		CCBC9BEAF3CEFAA6FD7A7A61 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -495,15 +758,18 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
+				OC_BUILD_TIME_UTC = "";
+				OC_CHANNEL = development;
+				OC_SOURCE_REVISION = "";
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
 			};
 			name = Debug;
 		};
@@ -530,6 +796,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		00EE73D6022EA4EAA2214E41 /* Build configuration list for PBXNativeTarget "OpenChatWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				80EF2EDDC6A9089B4C2FC398 /* Debug */,
+				9CE73E1E1DB56A903845ECA6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		285F69D0AE63CE710C3D9707 /* Build configuration list for PBXProject "OpenChatNative" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -553,6 +828,15 @@
 			buildConfigurations = (
 				83DB5B4387132A7272844837 /* Debug */,
 				3CE8518A689A78B624F274D4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EE0E5A49943698923EE9FC48 /* Build configuration list for PBXNativeTarget "OpenChatSiriUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F2DCFCB30FEF6C18C3580A3 /* Debug */,
+				8887BEFDFF9135D8B4AB1F96 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

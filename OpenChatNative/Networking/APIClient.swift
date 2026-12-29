@@ -7,6 +7,9 @@ struct APIClient: Sendable {
     var session: URLSession = .shared
 
     static var production: APIClient {
+        #if DEBUG && targetEnvironment(simulator)
+        if let url = SimulatorFixture.url { return APIClient(openChatURL: url, noosURL: url, token: nil) }
+        #endif
         let info = Bundle.main.infoDictionary ?? [:]
         let chat = (info["OpenChatBaseURL"] as? String).flatMap(URL.init(string:))
             ?? URL(string: "https://chat.globalbr.ai")!
@@ -58,8 +61,9 @@ struct APIClient: Sendable {
         try await perform(path: "/api/chat/conversations/\(conversationID)/messages")
     }
 
-    func sendMessage(_ content: String, conversationID: String) async throws -> Message {
-        let body = try JSONEncoder().encode(SendMessagePayload(content: content))
+    /// `id` is the server's idempotency key: a retry with the same id never creates a second message.
+    func sendMessage(_ content: String, conversationID: String, id: String) async throws -> Message {
+        let body = try JSONEncoder().encode(SendMessagePayload(id: id, content: content))
         return try await perform(
             path: "/api/chat/conversations/\(conversationID)/messages",
             method: "POST",
@@ -132,7 +136,7 @@ enum APIError: LocalizedError {
 }
 
 private struct NoosCredentials: Encodable { let email: String; let password: String }
-private struct SendMessagePayload: Encodable { let content: String }
+private struct SendMessagePayload: Encodable { let id: String; let content: String }
 private struct ReadResponse: Decodable { let ok: Bool }
 
 private struct AppleIdentityPayload: Encodable {

@@ -11,6 +11,9 @@ enum KeychainStore {
     private static let account = "session-v1"
 
     static func load() throws -> StoredSession? {
+        #if DEBUG && targetEnvironment(simulator)
+        if let session = SimulatorFixture.session { return session }
+        #endif
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

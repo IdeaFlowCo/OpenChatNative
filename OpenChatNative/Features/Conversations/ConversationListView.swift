@@ -3,6 +3,7 @@ import SwiftUI
 struct ConversationListView: View {
     @EnvironmentObject private var session: SessionStore
     @State private var path: [Conversation] = []
+    @State private var showsVoice = false
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -46,14 +47,18 @@ struct ConversationListView: View {
                         if let user = session.currentUser {
                             Text(user.displayName)
                         }
+                        Button("Siri and Watch", systemImage: "applewatch") { showsVoice = true }
+                        Text("Version \(BuildInfo.version) (\(BuildInfo.number))")
                         Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             session.signOut()
                         }
                     } label: {
                         Image(systemName: "person.crop.circle")
                     }
+                    .accessibilityLabel("Account and settings")
                 }
             }
+            .sheet(isPresented: $showsVoice) { VoiceSettingsView() }
         }
     }
 }

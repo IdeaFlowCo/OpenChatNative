@@ -3,12 +3,23 @@ import SwiftUI
 @main
 struct OpenChatNativeApp: App {
     @StateObject private var session = SessionStore()
+    private let watch: PhoneWatchRelay
+
+    init() {
+        #if DEBUG && targetEnvironment(simulator)
+        SimulatorFixture.install()
+        #endif
+        let gateway = PhoneVoiceGateway()
+        VoiceRuntime.messenger = VoiceMessenger(gateway: gateway, memory: .standard())
+        watch = PhoneWatchRelay(gateway: gateway)
+    }
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(session)
                 .task { await session.restore() }
+                .onChange(of: session.conversations.map(\.id)) { VoiceRuntime.refreshSpokenNames() }
         }
     }
 }
