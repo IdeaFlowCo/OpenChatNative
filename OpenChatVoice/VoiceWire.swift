@@ -52,5 +52,5 @@ enum BuildInfo {
     static var built: String { value("OCBuildTimeUTC") }
     static var source: String { value("OCSourceRevision") }
     static var channel: String { value("OCChannel") }
-    static let latestChange = "A late hands-free message no longer says nothing was sent when the Send button already sent it"
+    static let latestChange = "An unconfirmed message stays marked, however old, until OpenChat has it or you clear it"
 }

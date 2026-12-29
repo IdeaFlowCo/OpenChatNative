@@ -77,6 +77,9 @@ private final class Story {
     func hear(_ said: String, queuedRoute: Bool) {
         log.append("heard: \(said)")
         if queuedRoute, said.localizedCaseInsensitiveContains("nothing was sent") { XCTFail("Denied: \(log)") }
+        // A plain failure while the message is, or may still turn up, in OpenChat.
+        let denies = said.localizedCaseInsensitiveContains("nothing was sent") || said.localizedCaseInsensitiveContains("not sent")
+        if denies, !said.contains("may already have been sent"), !(world.stored + world.inFlight).isEmpty { XCTFail("False denial: \(log)") }
         if said.hasPrefix("Sent to") || said.contains("OpenChat has your message") {
             if world.stored.isEmpty { XCTFail("Claimed a message that is not there: \(log)") }
             done = true
@@ -97,8 +100,15 @@ private final class Story {
         guard wantsToSend() else { return }
         log.append("button")
         let world = world, voice = VoiceMessenger(gateway: WorldGateway(world: world, fromWatch: true), memory: memory, now: { world.now })
-        do { hear(try await voice.sendConfirmed(words, to: person, accountID: "me").spoken("Maya Chen"), queuedRoute: false) }
-        catch { hear((error as! VoiceFailure).spoken, queuedRoute: false) }
+        do {
+            _ = try await voice.directory() // What the app does before it asks anything.
+            hear(try await voice.sendConfirmed(words, to: person, accountID: "me").spoken("Maya Chen"), queuedRoute: false)
+        } catch { hear((error as! VoiceFailure).spoken, queuedRoute: false) }
+    }
+    func cancel() async {
+        guard !done else { return }
+        log.append("cancel")
+        hear(await VoiceMessenger(gateway: WorldGateway(world: world, fromWatch: true), memory: memory).cancelled(), queuedRoute: false)
     }
     func deliver(_ index: Int) async {
         log.append("yes \(index + 1) reaches the iPhone")
@@ -132,6 +142,83 @@ final class OneCopyTests: XCTestCase {
         story.check()
     }
 
+    /// Unknown, repeated a day later and still unknown, and then the iPhone is out of reach.
+    func testADoubtDoesNotAge() async throws {
+        let people = VoiceDirectory(accountID: "me", accountName: "", recipients: [VoiceRecipient(id: "c1", name: "Maya Chen")])
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json"), gateway = FakeGateway(people)
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func voice(_ later: TimeInterval) -> VoiceMessenger {
+            VoiceMessenger(gateway: gateway, memory: VoiceMemory(url: file), now: { start + later })
+        }
+        await gateway.set(faults: [.instead(.unconfirmed), .instead(.unconfirmed), .afterStoring, .afterStoring], readsFail: true)
+        for later in [0, 90_000] as [TimeInterval] { _ = try? await voice(later).sendConfirmed("ok", to: people.recipients[0], accountID: "me") }
+        let stored = await gateway.stored.count
+        XCTAssertEqual(stored, 1)
+        await gateway.set(directoryFails: .phoneUnreachable)
+        for later in [90_060, 180_001, 90_000_000] as [TimeInterval] {
+            do { _ = try await voice(later).directory(); XCTFail() } catch {
+                XCTAssertTrue((error as! VoiceFailure).spoken.contains("may already have been sent"), "\(later): \(error.localizedDescription)")
+            }
+            let cancelled = await voice(later).cancelled()
+            XCTAssertTrue(cancelled.contains("may already have been sent"), cancelled)
+        }
+    }
+
+    func testClearingIsTheOnlyOtherWayOut() async throws {
+        let world = World(0); world.faulty = false
+        let story = Story(world)
+        try await story.queue() // Still on its way, so it cannot be cleared yet.
+        let id = story.approvals[0].messageID
+        await story.store.dismiss([id], now: world.now, story.memory)
+        let kept = await story.memory.hasUnsettled()
+        XCTAssertTrue(kept)
+        world.now += 400
+        await story.store.dismiss([id], now: world.now, story.memory)
+        let cleared = await story.memory.hasUnsettled()
+        XCTAssertFalse(cleared)
+        await story.deliver(0); await story.answer(0)
+        let said = await story.store.status(now: world.now, memory: story.memory)
+        XCTAssertNil(said) // A late answer must not turn a cleared id into a delivered message.
+    }
+
+    func testAFullRecordRefusesNewWordsAndForgetsNothing() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).json"), memory = VoiceMemory(url: file)
+        func reserve(_ text: String) async throws -> (id: String, tries: Int) {
+            try await memory.reserve(accountID: "me", conversationID: "c1", text: text, now: Date())
+        }
+        let first = try await reserve("0")
+        for index in 1..<VoiceMemory.most { _ = try await reserve("\(index)") }
+        do { _ = try await reserve("one more"); XCTFail() } catch { XCTAssertEqual(error as? VoiceFailure, .tooManyUnsettled) }
+        let again = try await reserve("0")
+        XCTAssertEqual(again.id, first.id)
+        XCTAssertEqual(again.tries, 2)
+    }
+
+    /// The known gap between two devices, written down as a test. Remove the expectation when they share one record.
+    func testWatchThenPhoneKeepsOneCopy() async throws {
+        let people = VoiceDirectory(accountID: "me", accountName: "", recipients: [VoiceRecipient(id: "c1", name: "Maya Chen")])
+        for watchFirst in [true, false] {
+            let gateway = FakeGateway(people)
+            func voice(_ watch: Bool) -> VoiceMessenger {
+                VoiceMessenger(gateway: gateway, memory: VoiceMemory(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID())-\(watch).json")))
+            }
+            await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
+            _ = try? await voice(watchFirst).sendConfirmed("ok", to: people.recipients[0], accountID: "me")
+            await gateway.set(faults: [])
+            _ = try await voice(!watchFirst).sendConfirmed("ok", to: people.recipients[0], accountID: "me")
+            let copies = await gateway.stored.count
+            XCTExpectFailure("The iPhone and the Watch keep separate records") { XCTAssertEqual(copies, 1) }
+        }
+    }
+
+    /// A device cannot know what another one tried, so a failure speaks only for its own request.
+    func testNoFailureSpeaksForAnotherDevice() {
+        for failure in [VoiceFailure.signedOut, .phoneUnreachable, .phoneLocked, .offline, .accountChanged, .emptyText,
+                        .recipientGone("Maya"), .rejected("No."), .storage, .expired, .handsFreeOff, .unconfirmed, .mayHaveArrived("Why.")] {
+            XCTAssertFalse(failure.spoken.localizedCaseInsensitiveContains("nothing was sent"), failure.spoken)
+        }
+    }
+
     func testEveryRefusalLooksForTheMessageFirst() async throws {
         let refusals: [(String, (World) -> Void)] = [
             ("expired", { $0.now += 400 }), ("locked", { $0.unlocked = false }),
@@ -159,7 +246,7 @@ final class OneCopyTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: story.folder) }
             var plan = Dice(state: ~seed)
             for _ in 0..<16 {
-                switch Int.random(in: 0..<13, using: &plan) {
+                switch Int.random(in: 0..<14, using: &plan) {
                 case 0, 1: try await story.queue()
                 case 2, 3: await story.button()
                 case 4, 5: if !story.approvals.isEmpty { await story.deliver(Int.random(in: 0..<story.approvals.count, using: &plan)) }
@@ -168,6 +255,7 @@ final class OneCopyTests: XCTestCase {
                 case 9: await story.restart()
                 case 10: world.signedInAs = world.signedInAs == "me" ? "other" : "me"; story.log.append("account \(world.signedInAs)")
                 case 11: if plan.roll(0.5) { world.unlocked.toggle() } else { world.on.toggle() }; story.log.append("unlocked \(world.unlocked), on \(world.on)")
+                case 12: await story.cancel()
                 default: await story.ask()
                 }
                 if plan.roll(0.2), !world.inFlight.isEmpty { world.store(world.inFlight.removeFirst()); story.log.append("late message lands") }

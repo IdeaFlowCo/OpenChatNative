@@ -47,17 +47,21 @@ struct VoiceMessenger: Sendable {
         }
     }
 
-    /// The people list, for an action or a screen. If it fails while a send is unsettled, the failure must not say nothing was sent.
+    /// The people list, for an action or a screen. If it fails while a send is unsettled, the failure must say so too.
     func directory() async throws -> VoiceDirectory {
         do { return try await gateway.directory() } catch { throw await honest(error) }
     }
     func honest(_ error: Error) async -> Error {
-        guard let failure = error as? VoiceFailure, await memory.hasUnsettled(now: now()) else { return error }
+        guard let failure = error as? VoiceFailure, await memory.hasUnsettled() else { return error }
+        switch failure {
+        case .unconfirmed, .mayHaveArrived: return failure
+        default: break
+        }
         return VoiceFailure.mayHaveArrived(failure.reason)
     }
     /// For a yes that was never given.
     func cancelled() async -> String {
-        await memory.hasUnsettled(now: now()) ? "Cancelled. An earlier message may already have been sent." : "Nothing was sent."
+        await memory.hasUnsettled() ? "Cancelled. An earlier message may already have been sent." : "Cancelled. This message was not sent."
     }
 
     private func deliver(_ request: VoiceSend) async throws {

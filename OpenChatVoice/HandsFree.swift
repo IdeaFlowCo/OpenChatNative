@@ -171,6 +171,15 @@ actor HandsFreeStore {
         if known == .once || last.outcome != nil { return known.spoken(last.label) }
         return now < last.expiresAt ? Self.queued(last.label) : Self.noAnswer(last.label)
     }
+    /// Clears what the person has checked, except words that a yes still on its way could send.
+    func dismiss(_ ids: [String], now: Date, _ memory: VoiceMemory) async {
+        guard let all = try? queue() else { return }
+        let live = all.filter { $0.outcome == nil && now < $0.expiresAt }.compactMap(\.messageID)
+        let cleared = ids.filter { !live.contains($0) }
+        // Forgotten here first, so a late answer cannot mistake a cleared id for a delivered one.
+        do { try write(all.filter { !cleared.contains($0.messageID ?? $0.id) }, to: queueFile, unlockedOnly: false) } catch { return }
+        await memory.dismiss(cleared)
+    }
     static func queued(_ label: String) -> String { "Queued on your iPhone for \(label). It isn't sent yet." }
     static func noAnswer(_ label: String) -> String { "Your iPhone hasn't answered about your message to \(label). It may already have been sent. Check OpenChat before you send it again." }
 

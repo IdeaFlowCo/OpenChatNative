@@ -92,7 +92,7 @@ struct VoiceSend: Codable, Equatable, Sendable {
 }
 
 enum VoiceFailure: Error, Codable, Equatable, Sendable {
-    // Nothing was sent.
+    // This request was not sent. Another try, here or on another device, may have been.
     case signedOut
     case phoneUnreachable
     case phoneLocked
@@ -103,6 +103,7 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
     case rejected(String)
     case storage
     case expired
+    case tooManyUnsettled
     case handsFreeOff
     // The request may or may not have arrived.
     case unconfirmed
@@ -111,19 +112,20 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
 
     var spoken: String {
         switch self {
-        case .signedOut: "Open OpenChat on your iPhone and sign in first. Nothing was sent."
-        case .phoneUnreachable: "I can't reach OpenChat on your iPhone. Nothing was sent."
+        case .signedOut: "Open OpenChat on your iPhone and sign in first. This request was not sent."
+        case .phoneUnreachable: "I can't reach OpenChat on your iPhone. This request was not sent."
         case .phoneLocked: "Your iPhone is locked, so OpenChat did nothing. Unlock it, or allow Watch use while locked in OpenChat on your iPhone."
-        case .offline: "OpenChat is offline. Nothing was sent."
-        case .accountChanged: "The OpenChat account on your iPhone changed. Nothing was sent. Please start again."
-        case .emptyText: "The message is empty or too long. Nothing was sent."
-        case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more. Nothing was sent."
-        case let .rejected(reason): "OpenChat didn't accept that: \(reason) Nothing was sent."
+        case .offline: "OpenChat is offline. This request was not sent."
+        case .accountChanged: "The OpenChat account on your iPhone changed. This request was not sent. Please start again."
+        case .emptyText: "The message is empty or too long. This request was not sent."
+        case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more. This request was not sent."
+        case let .rejected(reason): "OpenChat didn't accept that: \(reason) This request was not sent."
         case .storage: "OpenChat couldn't read or save its record of sends, so it did not try to send this."
-        case .expired: "That took too long, so nothing was sent."
-        case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. Nothing was sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
-        case .unconfirmed: "I couldn't confirm that it arrived. It may already have been sent. If you say the same words again, OpenChat will keep only one copy."
-        case let .mayHaveArrived(reason): "\(reason) This try did not go through, but your earlier message may already have been sent. If you say the same words again, OpenChat will keep only one copy."
+        case .expired: "That took too long. This request was not sent."
+        case .tooManyUnsettled: "\(reason) This request was not sent. Check OpenChat, then clear them in the app."
+        case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. This request was not sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
+        case .unconfirmed: "I couldn't confirm that it arrived. It may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
+        case let .mayHaveArrived(reason): "\(reason) This try did not go through, but your earlier message may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
         }
     }
 }
@@ -142,6 +144,7 @@ extension VoiceFailure {
         case let .rejected(reason): "OpenChat didn't accept that: \(reason)"
         case .storage: "OpenChat couldn't read its record of sends."
         case .expired: "That took too long."
+        case .tooManyUnsettled: "Too many earlier messages are still unconfirmed."
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet."
         case .unconfirmed: "I couldn't confirm that it arrived."
         case let .mayHaveArrived(reason): reason

@@ -150,10 +150,16 @@ final class PhoneWatchRelay: NSObject, WCSessionDelegate {
 struct VoiceSettingsView: View {
     @AppStorage(LockPolicy.key) private var allowWhileLocked = false
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var session: SessionStore
+    @State private var unsettled: [VoiceMemory.Attempt] = []
 
     var body: some View {
         NavigationStack {
             Form {
+                UnsettledSection(attempts: unsettled, directory: session.voiceDirectory) {
+                    await VoiceRuntime.messenger.memory.dismiss($0)
+                    unsettled = await VoiceRuntime.messenger.memory.unsettled()
+                }
                 Section("Say to Siri") {
                     Text("“Send a message with OpenChat”")
                     Text("“Read my OpenChat messages”")
@@ -174,6 +180,7 @@ struct VoiceSettingsView: View {
                 }
             }
             .navigationTitle("Siri and Watch")
+            .task { unsettled = await VoiceRuntime.messenger.memory.unsettled() }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }

@@ -234,7 +234,7 @@ final class HandsFreeTests: XCTestCase {
             let third = try await queued(watch), back = await desk(gateway).handle(third)
             XCTAssertEqual(back?.outcome, .once)
             await watch.apply(back!.outcome, to: third.messageID, tries: third.tries)
-            let stored = await gateway.stored.count, unsettled = await watch.hasUnsettled(now: clock.now)
+            let stored = await gateway.stored.count, unsettled = await watch.hasUnsettled()
             XCTAssertEqual(stored, 1, "\(failure)")
             XCTAssertFalse(unsettled)
         }

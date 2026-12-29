@@ -202,7 +202,7 @@ final class VoiceTests: XCTestCase {
         let delivery = try await voice.sendConfirmed("ok", to: maya, accountID: "me")
         XCTAssertEqual(delivery, .sent)
         let cancelled = await voice.cancelled()
-        XCTAssertEqual(cancelled, "Nothing was sent.")
+        XCTAssertEqual(cancelled, "Cancelled. This message was not sent.")
     }
 
     func testSwitchingAccountsAndBackKeepsTheID() async throws {

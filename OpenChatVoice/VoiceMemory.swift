@@ -5,13 +5,15 @@ import Foundation
 ///
 /// An id is reserved before anything leaves the device. It is given up only when its one and only attempt
 /// certainly never arrived. After any attempt with an unknown outcome the id stays, with no time limit, until
-/// OpenChat shows the message or accepts the id. Until then the same words to the same person mean the same message.
+/// OpenChat shows the message or accepts the id, or the person clears it. Until then the same words to the same person mean the same message.
 actor VoiceMemory {
     /// `tries` is missing in files written before 0.5.0.
-    struct Attempt: Codable, Equatable { let id: String; let key: String; let at: Date; var tries: Int? }
+    struct Attempt: Codable, Equatable { let id: String; let key: String; let at: Date; var tries: Int?; var conversationID: String? }
     struct Heard: Codable, Equatable { let accountID: String; let conversationIDs: [String]; let at: Date }
     private struct State: Codable { var attempts: [Attempt] = []; var heard: Heard? }
 
+    /// Nothing unsettled is ever dropped to make room. When this many are waiting, no new words are tried.
+    static let most = 200
     /// How long “reply” remembers what was just read out.
     static let window: TimeInterval = 600
     private let url: URL
@@ -31,7 +33,8 @@ actor VoiceMemory {
         if let index = state.attempts.firstIndex(where: { $0.key == key }) {
             state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1
         } else {
-            state.attempts.append(Attempt(id: UUID().uuidString.lowercased(), key: key, at: now, tries: 1))
+            guard state.attempts.count < Self.most else { throw VoiceFailure.tooManyUnsettled }
+            state.attempts.append(Attempt(id: UUID().uuidString.lowercased(), key: key, at: now, tries: 1, conversationID: conversationID))
         }
         do { try save(state) } catch { loaded = before; throw VoiceFailure.storage }
         let attempt = state.attempts.first { $0.key == key }!
@@ -55,10 +58,11 @@ actor VoiceMemory {
         let key = Self.digest([accountID, conversationID, text])
         return (try? load())?.attempts.contains { $0.key == key } ?? false
     }
-    /// For failures that happen before the words are looked at. A day is long enough to still wonder about one.
-    func hasUnsettled(now: Date) -> Bool {
-        (try? load())?.attempts.contains { now.timeIntervalSince($0.at) < 86_400 } ?? false
-    }
+    /// For failures that happen before the words are looked at. No age limit. An unreadable record counts as a doubt.
+    func hasUnsettled() -> Bool { (try? load()).map { !$0.attempts.isEmpty } ?? true }
+    func unsettled() -> [Attempt] { (try? load())?.attempts ?? [] }
+    /// The person looked in OpenChat and wants the same words to count as new.
+    func dismiss(_ ids: [String]) { forget { ids.contains($0.id) } }
 
     private func forget(_ match: (Attempt) -> Bool) {
         guard var state = try? load() else { return }

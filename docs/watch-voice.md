@@ -14,9 +14,11 @@ Every phrase needs the app name, and a phrase cannot carry free text, so Siri as
 
 - A name that fits several people is always asked about. The email address tells them apart.
 - Each confirmed send reserves one message id before it leaves. If the answer is lost, the app looks for that id before one resend with the same id. If it still cannot tell, it says the message may already have been sent.
-- After an unknown outcome the id is kept, with no time limit, through restarts and account switches, until OpenChat shows the message or accepts that id. A later failure (locked, offline, unreachable, signed out, refused) settles nothing, and the app never says “Nothing was sent” meanwhile.
+- After an unknown outcome the id is kept, with no age limit, through restarts and account switches, until OpenChat shows the message, accepts that id, or the person taps **I checked. Clear this** (on the Watch's main screen, or under Siri and Watch on the iPhone). A later failure (locked, offline, unreachable, signed out, refused) settles nothing, and says that an earlier message may already have been sent.
+- A failure speaks only for its own request (“This request was not sent”), because a device cannot know what another one tried.
+- At most 200 unsettled messages are kept. None is dropped to make room: at the limit, new words are refused until some are cleared.
 - So the same words to the same person mean the same message until that is settled. The app then says OpenChat has it once, and saying it again sends a real second copy.
-- The Watch's Send button and hands-free sending share this record. The iPhone and the Watch keep separate ones, so words with an unknown outcome on one device and repeated on the other can still arrive twice.
+- The Watch's Send button and hands-free sending share this record. **Open gap:** the iPhone and the Watch keep separate ones, so words with an unknown outcome on one device and repeated on the other can arrive twice.
 - If the record cannot be read, nothing is sent.
 - Only message ids and digests are kept, never the words.
 - The device you are speaking to must be unlocked. On the Watch, OpenChat can read and send only while the iPhone is unlocked too, unless **Allow Watch use while iPhone is locked** is turned on in the iPhone's Siri and Watch menu. It is off by default. This is OpenChat's rule: Open Recordings lets the Watch check and stop a recording on a locked iPhone on purpose.

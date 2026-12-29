@@ -13,7 +13,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.5.1"
+    MARKETING_VERSION: "0.5.2"
     OC_BUILD_TIME_UTC: ""
     OC_SOURCE_REVISION: ""
     OC_CHANNEL: "development"

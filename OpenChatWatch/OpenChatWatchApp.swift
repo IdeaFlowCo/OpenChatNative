@@ -25,8 +25,10 @@ import UserNotifications
     @Published var draft: VoiceDraft?
     @Published var loading = false
     @Published var queued: String?
+    @Published var unsettled: [VoiceMemory.Attempt] = []
 
     func lookAtQueue() async {
+        unsettled = await VoiceRuntime.messenger.memory.unsettled()
         queued = await HandsFreeStore.shared.status(now: Date(), memory: VoiceRuntime.messenger.memory)
         await WatchGateway.shared.takeNames()
         if (try? await HandsFreeStore.shared.names()) != nil {
@@ -47,6 +49,7 @@ import UserNotifications
             directory = nil
             problem = error.localizedDescription
         }
+        unsettled = await VoiceRuntime.messenger.memory.unsettled()
     }
 }
 
@@ -70,6 +73,10 @@ struct ChatsView: View {
                         Text("Hands-free").font(.caption2).foregroundStyle(.secondary)
                         Text(queued).font(.footnote)
                     }
+                }
+                UnsettledSection(attempts: model.unsettled, directory: model.directory) {
+                    await HandsFreeStore.shared.dismiss($0, now: Date(), VoiceRuntime.messenger.memory)
+                    await model.lookAtQueue()
                 }
                 if let directory = model.directory {
                     ForEach(directory.recipients) { person in
