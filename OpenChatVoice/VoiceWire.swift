@@ -52,5 +52,5 @@ enum BuildInfo {
     static var built: String { value("OCBuildTimeUTC") }
     static var source: String { value("OCSourceRevision") }
     static var channel: String { value("OCChannel") }
-    static let latestChange = "Siri on Apple Watch asks who, reads the draft and waits for Send"
+    static let latestChange = "Test, off by default: send from Apple Watch by voice with no tap"
 }

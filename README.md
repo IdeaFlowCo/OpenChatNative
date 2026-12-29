@@ -15,7 +15,7 @@ A fully Apple-native OpenChat client built with SwiftUI. It connects directly to
 
 ## Siri, Shortcuts and Apple Watch
 
-Send, read and reply by voice, with a spoken confirmation of the person and the words before anything is sent. The Watch app works through the iPhone. See [docs/watch-voice.md](docs/watch-voice.md) for the rules, the tests and what the simulator cannot prove.
+Send, read and reply by voice, with a spoken confirmation of the person and the words before anything is sent. The Watch app works through the iPhone. Sending from the Watch without a tap is a test, off by default. See [docs/watch-voice.md](docs/watch-voice.md) for the rules, the tests and what the simulator cannot prove.
 
 ## Generate and run
 

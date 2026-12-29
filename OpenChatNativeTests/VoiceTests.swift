@@ -2,7 +2,7 @@ import XCTest
 @testable import OpenChatNative
 
 /// In-memory OpenChat that can lose acknowledgements.
-private actor FakeGateway: VoiceGateway {
+actor FakeGateway: VoiceGateway {
     var stored: [VoiceMessage] = []
     var calls: [String] = []
     var sends: [VoiceSend] = []
@@ -15,7 +15,10 @@ private actor FakeGateway: VoiceGateway {
     init(_ people: VoiceDirectory, stored: [VoiceMessage] = []) { self.people = people; self.stored = stored }
     func set(faults: [Fault?], readsFail: Bool = false) { self.faults = faults; self.readsFail = readsFail }
 
-    func directory() async throws -> VoiceDirectory { people }
+    private var delay: Duration = .zero
+    func setDelay(_ value: Duration) { delay = value }
+
+    func directory() async throws -> VoiceDirectory { try await Task.sleep(for: delay); return people }
     func recent(conversationID: String, accountID: String, limit: Int) async throws -> [VoiceMessage] {
         calls.append("recent")
         if readsFail { throw VoiceFailure.offline }

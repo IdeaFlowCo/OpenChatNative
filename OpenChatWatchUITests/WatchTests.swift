@@ -2,9 +2,9 @@ import XCTest
 
 /// Runs against the paired iPhone simulator, which must already have been launched with `--fixture-url`.
 final class WatchTests: XCTestCase {
-    private let app = XCUIApplication()
+    let app = XCUIApplication()
 
-    @MainActor private func capture(_ name: String, _ target: XCUIApplication? = nil) {
+    @MainActor func capture(_ name: String, _ target: XCUIApplication? = nil) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = name; shot.lifetime = .keepAlways
         add(shot)
@@ -57,10 +57,10 @@ final class WatchTests: XCTestCase {
 
     // MARK: The Watch's own Shortcuts app, which shows the same prompts as Siri
 
-    private let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts.watch")
-    private var windows: [XCUIApplication] { [app, shortcuts, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] }
+    let shortcuts = XCUIApplication(bundleIdentifier: "com.apple.shortcuts.watch")
+    var windows: [XCUIApplication] { [app, shortcuts, XCUIApplication(bundleIdentifier: "com.apple.Carousel")] }
 
-    @MainActor private func find(_ text: String, wait: Int = 12) -> XCUIElement? {
+    @MainActor func find(_ text: String, wait: Int = 12) -> XCUIElement? {
         let match = NSPredicate(format: "label CONTAINS[c] %@", text)
         for _ in 0..<wait * 2 {
             for window in windows {
@@ -72,7 +72,7 @@ final class WatchTests: XCTestCase {
         return nil
     }
 
-    @MainActor private func run(_ action: String) throws {
+    @MainActor func run(_ action: String) throws {
         continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Maya Chen'")).firstMatch.waitForExistence(timeout: 25))
@@ -89,7 +89,7 @@ final class WatchTests: XCTestCase {
         }
     }
 
-    @MainActor private func snapshot(_ name: String) {
+    @MainActor func snapshot(_ name: String) {
         capture(name)
         let trees = XCTAttachment(string: windows.map(\.debugDescription).joined(separator: "\n\n"))
         trees.name = name + "-all"; trees.lifetime = .keepAlways
@@ -142,5 +142,74 @@ final class WatchTests: XCTestCase {
         let nothing = find("Nothing was sent.")
         snapshot("watch-who-3-cancelled")
         XCTAssertNotNil(nothing)
+    }
+}
+
+/// Hands-free sending. Needs `HandsFreeSetupTests` to have run on the paired iPhone simulator.
+/// The simulator does not deliver transferUserInfo, so these stop at "Queued".
+extension WatchTests {
+    @MainActor private func startHandsFree(_ who: String, _ words: String, _ name: String) throws {
+        try run("Hands-Free")
+        let person = shortcuts.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND NOT label CONTAINS 'hands free'", who)).firstMatch
+        XCTAssertTrue(person.waitForExistence(timeout: 12))
+        snapshot(name + "-1-who")
+        for _ in 0..<4 where !person.isHittable { shortcuts.swipeUp(velocity: .slow) }
+        person.tap()
+        Thread.sleep(forTimeInterval: 3)
+        snapshot(name + "-2-words")
+        shortcuts.typeText(words)
+        Thread.sleep(forTimeInterval: 1)
+        if let done = find("Done", wait: 3) { done.tap() }
+        let question = shortcuts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "“" + words + "”")).firstMatch.waitForExistence(timeout: 12)
+        Thread.sleep(forTimeInterval: 1)
+        snapshot(name + "-3-confirm")
+        XCTAssertTrue(question)
+        XCTAssertNotEqual(app.state, .runningForeground, "The app must stay behind the question")
+    }
+    @MainActor private func status() -> String {
+        app.launch()
+        Thread.sleep(forTimeInterval: 3)
+        return app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+    }
+
+    @MainActor func testHandsFreeYesQueuesAndNeverSaysSent() throws {
+        try startHandsFree("Maya Chen", "Leaving now", "watch-handsfree-yes")
+        let send = windows.lazy.map { $0.buttons["Send"] }.first { $0.exists && $0.isHittable }
+        try XCTUnwrap(send).tap()
+        let queued = find("Queued on your iPhone")
+        snapshot("watch-handsfree-yes-4-queued")
+        XCTAssertNotNil(queued)
+        XCTAssertNil(find("Sent to", wait: 1))
+        let text = status()
+        snapshot("watch-handsfree-yes-5-app")
+        XCTAssertTrue(text.contains("for Maya Chen. It isn't sent yet."), text)
+    }
+
+    @MainActor func testHandsFreeSharedNameThenNoQueuesNothing() throws {
+        try startHandsFree("alex@design.example", "Not this one", "watch-handsfree-no")
+        let cancel = windows.lazy.compactMap { window in
+            ["Cancel", "Don’t Send", "Don't Send", "Close"].lazy.map { window.buttons[$0] }.first { $0.exists && $0.isHittable }
+        }.first
+        try XCTUnwrap(cancel).tap()
+        Thread.sleep(forTimeInterval: 2)
+        snapshot("watch-handsfree-no-4-after")
+        XCTAssertFalse(status().contains("Queued on your iPhone for Alex Kim"))
+    }
+
+    @MainActor func testHandsFreeNoAnswerQueuesNothing() throws {
+        try startHandsFree("alex@sales.example", "Unanswered", "watch-handsfree-silent")
+        Thread.sleep(forTimeInterval: 45)
+        snapshot("watch-handsfree-silent-4-after")
+        shortcuts.terminate()
+        XCTAssertFalse(status().contains("Queued on your iPhone for Alex Kim"))
+    }
+
+    @MainActor func testStatusQuestionAnswersWithoutOpeningTheApp() throws {
+        try run("Did It Send?")
+        let answer = shortcuts.staticTexts.matching(NSPredicate(format: "label CONTAINS 'iPhone' OR label CONTAINS 'hands-free today'")).firstMatch
+        XCTAssertTrue(answer.waitForExistence(timeout: 12))
+        snapshot("watch-handsfree-status")
+        XCTAssertFalse(answer.label.contains("Sent to"))
+        XCTAssertNotEqual(app.state, .runningForeground)
     }
 }

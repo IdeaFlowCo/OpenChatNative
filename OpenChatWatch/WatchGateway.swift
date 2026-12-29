@@ -1,7 +1,8 @@
 import Foundation
 import WatchConnectivity
 
-/// Sends each request to the paired iPhone once. It never queues or replays anything on reconnection.
+/// Sends each request to the paired iPhone once. It never replays anything on reconnection.
+/// Only an approved hands-free message is queued: see HandsFreeIntents.swift.
 final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked Sendable {
     static let shared = WatchGateway()
 
@@ -12,6 +13,20 @@ final class WatchGateway: NSObject, VoiceGateway, WCSessionDelegate, @unchecked 
     }
 
     func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
+
+    func session(_ session: WCSession, didReceiveApplicationContext context: [String: Any]) {
+        Task { await keep(context); VoiceRuntime.refreshSpokenNames() }
+    }
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo[HandsFree.resultField] as? Data,
+              let result = try? JSONDecoder().decode(ApprovalResult.self, from: data) else { return }
+        Task { await finish(result); await MainActor.run { VoiceRuntime.queueChanged() } }
+    }
+
+    func session(_ session: WCSession, didFinish transfer: WCSessionUserInfoTransfer, error: Error?) {
+        // An error does not prove the iPhone never got it, so the Watch keeps waiting for the answer.
+        voiceLog.notice("handed over, error \((error as NSError?)?.code ?? 0)")
+    }
 
     /// Siri can launch the app cold, so give the link a moment before giving up. As the app opens the
     /// link comes up, drops and returns within a fraction of a second, so wait until it holds.

@@ -19,12 +19,42 @@ Every phrase needs the app name, and a phrase cannot carry free text, so Siri as
 
 ## How the Watch works
 
-The Watch holds no token. It asks the iPhone app over WatchConnectivity, one request at a time, with nothing queued. That link only works while the Watch app is in front, so each Watch action opens the app. The opened app hides the system's own questions and results, so the app asks who, reads the draft aloud, shows Send, and shows the outcome.
+The Watch holds no token. It asks the iPhone app over WatchConnectivity, one request at a time, with nothing queued (hands-free sending, below, is the exception). That link only works while the Watch app is in front, so each Watch action opens the app. The opened app hides the system's own questions and results, so the app asks who, reads the draft aloud, shows Send, and shows the outcome.
 
 The Watch saves the last list of names in protected storage so that a name can be matched before the app opens. The list is checked again before anything is sent.
 
+## Hands-free sending from the Watch (test, off by default)
+
+Say “Send hands free with OpenChat” or “Message Maya Chen hands free with OpenChat”. Siri asks who and what, repeats both, and waits for a yes, without opening the app. The Watch then queues the approval for the iPhone and says “Queued on your iPhone… It isn't sent yet.” Ask “Did my OpenChat message send?” for the answer. The iPhone also posts a notification.
+
+Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, then allow people one by one. Groups are not offered.
+
+- **No credential leaves the iPhone.** The Watch keeps the allowed names and email addresses in a file that can only be read while the Watch is unlocked. It keeps a digest of what it queued, not the words. The words sit in the system's transfer queue until they are delivered.
+- **A yes** covers one id, account, conversation, spoken name and exact text, and lasts five minutes. No, no answer, or an error queues nothing.
+- **The iPhone decides again:** switch on, unlocked (or locked use allowed), same account signed in, person still allowed, name unchanged, more than ten seconds left. It checks before and after it fetches the live list.
+- **One attempt.** The approval is written to a ledger before any work. A repeat delivery returns the first result. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends. An unreadable ledger sends nothing.
+- **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. An expired approval that arrives later sends nothing and says so.
+- **While the iPhone is locked it sends nothing by default**, which rules out most pocket use. That is the open product decision: see the lock setting above.
+
+Why the ordinary Watch actions open the app and this one doesn't: `isReachable` on the Watch needs the app in front, while [`transferUserInfo`](https://developer.apple.com/documentation/watchconnectivity/wcsession/transferuserinfo(_:)) is queued and "continues even if the app is suspended". [`requestConfirmation`](https://developer.apple.com/documentation/appintents/appintent/requestconfirmation(conditions:actionname:dialog:)) (watchOS 11) returns only on a yes and throws on cancel.
+
+### What a real iPhone and Watch must show
+
+Apple says the Simulator "doesn't support the transferUserInfo(_:) method", and here it accepted a transfer and never delivered it. Unit tests therefore hand the same payload to the iPhone's delegate. Before this switch can be on by default, a physical pair with synthetic accounts must show:
+
+1. Siri takes the name, words and yes by voice alone, with the wrist down and both apps force-quit, and the transfer survives the action ending.
+2. The iPhone app is started in the background and sends within five minutes, app suspended and app terminated by the system. Record the delay over at least 20 sends. Force-quitting may prevent it.
+3. iPhone in airplane mode past five minutes, then back: nothing is sent, the iPhone says so, and the Watch warned earlier.
+4. Locked iPhone: refused by default, sent when locked use is allowed. After a restart and before the first unlock: nothing is sent.
+5. Sign-out, account switch, and removing the person after the yes: nothing is sent.
+6. Exactly one server message after repeat deliveries, a crash around the send, and a lost answer.
+7. Results reach the wrist, including with notifications denied on either device.
+8. “No”, silence and an unclear answer all queue nothing. A shared name is asked about by voice.
+
+The server does not know the deadline. The iPhone stops ten seconds early, but only a deadline checked by the server would make it exact.
+
 ## Test
 
-`scripts/fixture-server.py 8743` runs a synthetic OpenChat. Launch the simulator app with `--fixture-url http://localhost:8743` (Debug simulator builds only), then run the `OpenChatNative` scheme on the iPhone and `OpenChatWatch` on its paired Watch. Pass `$(scripts/build-stamp.sh)` to `xcodebuild` to stamp both apps with one UTC build time.
+`scripts/fixture-server.py 8743` runs a synthetic OpenChat. Launch the simulator app with `--fixture-url http://localhost:8743` (Debug simulator builds only), then run the `OpenChatNative` scheme on the iPhone and `OpenChatWatch` on its paired Watch. Run `HandsFreeSetupTests` on the iPhone before the Watch's hands-free tests. Pass `$(scripts/build-stamp.sh)` to `xcodebuild` to stamp both apps with one UTC build time.
 
 The simulator cannot prove real speech recognition, the microphone, AirPods, a locked device, or the link between a physical Watch and iPhone.

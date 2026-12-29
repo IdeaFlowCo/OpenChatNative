@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main struct OpenChatWatchApp: App {
     @StateObject private var model: WatchModel
@@ -8,10 +9,12 @@ import SwiftUI
         let model = WatchModel()
         _model = StateObject(wrappedValue: model)
         VoiceRuntime.review = { model.draft = $0 }
+        VoiceRuntime.queueChanged = { Task { await model.lookAtQueue() } }
         VoiceRuntime.said = { model.said = $0; Task { await model.refresh() } }
     }
     var body: some Scene {
         WindowGroup { ChatsView().environmentObject(model) }
+            .backgroundTask(.watchConnectivity) { await WatchGateway.shared.settle() }
     }
 }
 
@@ -21,6 +24,16 @@ import SwiftUI
     @Published var said: String?
     @Published var draft: VoiceDraft?
     @Published var loading = false
+    @Published var queued: String?
+
+    func lookAtQueue() async {
+        queued = await HandsFreeStore.shared.status(now: Date())
+        await WatchGateway.shared.takeNames()
+        if (try? await HandsFreeStore.shared.names()) != nil {
+            VoiceRuntime.refreshSpokenNames()
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
+    }
 
     func refresh() async {
         guard !loading else { return }
@@ -39,6 +52,7 @@ import SwiftUI
 
 struct ChatsView: View {
     @EnvironmentObject private var model: WatchModel
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack {
@@ -50,6 +64,12 @@ struct ChatsView: View {
                             Text(said).font(.footnote)
                         }
                     }.accessibilityHint("Dismisses this result")
+                }
+                if let queued = model.queued {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Hands-free").font(.caption2).foregroundStyle(.secondary)
+                        Text(queued).font(.footnote)
+                    }
                 }
                 if let directory = model.directory {
                     ForEach(directory.recipients) { person in
@@ -87,6 +107,7 @@ struct ChatsView: View {
             .navigationDestination(for: VoiceRecipient.self) { ThreadView(person: $0) }
         }
         .task { await model.refresh() }
+        .task(id: phase) { if phase == .active { await model.lookAtQueue() } }
     }
 }
 

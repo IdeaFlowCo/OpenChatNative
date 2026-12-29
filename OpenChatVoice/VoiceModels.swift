@@ -102,6 +102,8 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
     case recipientGone(String)
     case rejected(String)
     case storage
+    case expired
+    case handsFreeOff
     // The request may or may not have arrived.
     case unconfirmed
 
@@ -116,6 +118,8 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
         case let .recipientGone(name): "\(name) is not in your OpenChat conversations any more. Nothing was sent."
         case let .rejected(reason): "OpenChat didn't accept that: \(reason) Nothing was sent."
         case .storage: "OpenChat couldn't save the request safely, so nothing was sent."
+        case .expired: "That took too long, so nothing was sent."
+        case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. Nothing was sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
         case .unconfirmed: "I couldn't confirm that it arrived. If you send the same words again within ten minutes, OpenChat will not deliver them twice."
         }
     }

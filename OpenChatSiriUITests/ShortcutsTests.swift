@@ -137,3 +137,38 @@ final class ShortcutsTests: XCTestCase {
         capture("replied")
     }
 }
+
+/// Turns hands-free sending on the way a person would. Needs the synthetic server and `FIXTURE_URL`.
+final class HandsFreeSetupTests: XCTestCase {
+    @MainActor func testTurnOnAndAllowPeople() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--fixture-url", ProcessInfo.processInfo.environment["FIXTURE_URL"] ?? "http://localhost:8743"]
+        addUIInterruptionMonitor(withDescription: "Notifications") { alert in alert.buttons["Allow"].tap(); return true }
+        app.launch()
+        func shot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        XCTAssertTrue(app.staticTexts["Maya Chen"].firstMatch.waitForExistence(timeout: 20))
+        for button in app.navigationBars.buttons.allElementsBoundByIndex {
+            button.tap()
+            if app.buttons["Siri and Watch"].waitForExistence(timeout: 2) { break }
+            app.tap()
+        }
+        app.buttons["Siri and Watch"].tap()
+        func flip(_ label: String, to value: String) {
+            let toggle = app.switches[label].firstMatch
+            for _ in 0..<5 where !(toggle.exists && toggle.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(toggle.waitForExistence(timeout: 5), label)
+            if toggle.value as? String != value { toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap() }
+            XCTAssertEqual(toggle.value as? String, value, label)
+        }
+        let master = "Send by voice from Watch without a tap"
+        if app.switches[master].value as? String == "0" { shot("handsfree-phone-1-off") }
+        flip(master, to: "1")
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 4) { allow.tap() }
+        for person in ["Maya Chen", "Alex Kim (alex@design.example)", "Alex Kim (alex@sales.example)"] { flip(person, to: "1") }
+        shot("handsfree-phone-2-allowed")
+    }
+}

@@ -19,7 +19,11 @@ struct OpenChatNativeApp: App {
             RootView()
                 .environmentObject(session)
                 .task { await session.restore() }
-                .onChange(of: session.conversations.map(\.id)) { VoiceRuntime.refreshSpokenNames() }
+                .onChange(of: session.conversations.map(\.id)) {
+                    VoiceRuntime.refreshSpokenNames()
+                    if session.phase == .signedIn { HandsFreeSettings.publish(session.voiceDirectory) }
+                }
+                .onChange(of: session.phase) { if session.phase == .signedOut { HandsFreeSettings.publish(nil) } }
         }
     }
 }

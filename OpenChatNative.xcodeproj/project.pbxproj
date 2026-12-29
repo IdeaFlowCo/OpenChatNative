@@ -11,11 +11,13 @@
 		1400E37828390492581B2595 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7FE80CE3AAA059F5591B831 /* ChatView.swift */; };
 		1771B07F1C9E7756C8CC6CEF /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		1C80EA64407FDFEEBF6AF073 /* ConversationListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4C12BF3A70091BD062193E /* ConversationListView.swift */; };
+		1DB9006A749E794A5F663B5C /* HandsFreeIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0BD415CC8C64F95746459DA /* HandsFreeIntents.swift */; };
 		2C33558ED0B45A9B8FB6F4BE /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E3507B5A372DAC7C27684E0 /* APIClient.swift */; };
 		2D2454EF036D1E387BFC0B94 /* SocketIO in Frameworks */ = {isa = PBXBuildFile; productRef = 7E51D4C4D76801FEC7C4CAD0 /* SocketIO */; };
 		3165EF023EAD65B8BB39002F /* PhoneVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCF230E6FCEF0F46A150ED9 /* PhoneVoice.swift */; };
 		31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 525747BD1B7FF821ED224C19 /* SessionStore.swift */; };
 		43BB28880CF8977C777B9C19 /* VoiceMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */; };
+		5449948B2B0B950C03C45E37 /* HandsFree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E9E683576BA2773BDF5CB7E /* HandsFree.swift */; };
 		57B453E95A19743D5D476CAE /* VoiceWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47514468DF255FC8BDCF5E0A /* VoiceWire.swift */; };
 		58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD5EFFC42F7BE515DBC63C17 /* OpenChatNativeApp.swift */; };
 		69624AF5F333EEB4B97A4759 /* VoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */; };
@@ -23,7 +25,9 @@
 		6EB44838297F1DC0AE4E09F0 /* WatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 717297CE6ABB66DD78B0A647 /* WatchTests.swift */; };
 		7D350AD7E78A8C41E246104A /* ReadAloud.swift in Sources */ = {isa = PBXBuildFile; fileRef = 429F679A6311ED81CFFFEFBB /* ReadAloud.swift */; };
 		85260EB23D3BBFFFB2E4DE82 /* OpenChatWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0127E0DF8ADC04D2B2750435 /* OpenChatWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8C98F2A0B82C34DFD317B4AD /* HandsFree.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E9E683576BA2773BDF5CB7E /* HandsFree.swift */; };
 		9A99D367A7E589C815DC3588 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B7311003FBEE28A5F7229F /* ChatModels.swift */; };
+		9EF71F2BF5687718A8AFB3FB /* HandsFreeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 679D3C29675AB9FFF6C3C123 /* HandsFreeTests.swift */; };
 		A1D6D63206BA7ACD7219EDC8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AE9690BF7E1951F40C167805 /* Assets.xcassets */; };
 		A5CF591F32782B79A9783CBF /* SimulatorFixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08FEF074701A085DB204F83F /* SimulatorFixture.swift */; };
 		A60828ABEB87BFB27331F076 /* VoiceMessenger.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */; };
@@ -34,6 +38,7 @@
 		D134668AABEE111B72269784 /* SiriTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */; };
 		D1EC73BA0665CDFCD2FA98E0 /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD059F399E502EAE205839F /* LoginView.swift */; };
+		DDDC5FE1E657623D22546BF9 /* ApprovalDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9455098CE05563D22372FEEB /* ApprovalDesk.swift */; };
 		E1AE043C2FD628E1279DE852 /* WatchGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287087C3A57163B17D448564 /* WatchGateway.swift */; };
 		E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */; };
 		E821AA51FA39E1DEF7413119 /* VoiceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728EBE665B09FA36B8896313 /* VoiceIntents.swift */; };
@@ -96,14 +101,17 @@
 		2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModelsTests.swift; sourceTree = "<group>"; };
 		429F679A6311ED81CFFFEFBB /* ReadAloud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadAloud.swift; sourceTree = "<group>"; };
 		47514468DF255FC8BDCF5E0A /* VoiceWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceWire.swift; sourceTree = "<group>"; };
+		4E9E683576BA2773BDF5CB7E /* HandsFree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFree.swift; sourceTree = "<group>"; };
 		525747BD1B7FF821ED224C19 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatSocket.swift; sourceTree = "<group>"; };
 		5E3507B5A372DAC7C27684E0 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		679D3C29675AB9FFF6C3C123 /* HandsFreeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFreeTests.swift; sourceTree = "<group>"; };
 		717297CE6ABB66DD78B0A647 /* WatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchTests.swift; sourceTree = "<group>"; };
 		728EBE665B09FA36B8896313 /* VoiceIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntents.swift; sourceTree = "<group>"; };
 		7780BD65051F4036CC860546 /* VoiceMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMemory.swift; sourceTree = "<group>"; };
 		7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModels.swift; sourceTree = "<group>"; };
 		8AD10214ACE79FE5AB6267CC /* OpenChatSiriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatSiriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		9455098CE05563D22372FEEB /* ApprovalDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalDesk.swift; sourceTree = "<group>"; };
 		94B7311003FBEE28A5F7229F /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
 		98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTests.swift; sourceTree = "<group>"; };
@@ -115,6 +123,7 @@
 		AECD04579E3A4C82EF710A25 /* OpenChatNative.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenChatNative.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7FE80CE3AAA059F5591B831 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTests.swift; sourceTree = "<group>"; };
+		D0BD415CC8C64F95746459DA /* HandsFreeIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFreeIntents.swift; sourceTree = "<group>"; };
 		DDD059F399E502EAE205839F /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenChatWatchApp.swift; sourceTree = "<group>"; };
 		FAF4B716E9DB0DA734817B3E /* ShortcutsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutsTests.swift; sourceTree = "<group>"; };
@@ -157,6 +166,7 @@
 		38FE9582A662178C45844ACC /* OpenChatWatch */ = {
 			isa = PBXGroup;
 			children = (
+				D0BD415CC8C64F95746459DA /* HandsFreeIntents.swift */,
 				EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */,
 				429F679A6311ED81CFFFEFBB /* ReadAloud.swift */,
 				287087C3A57163B17D448564 /* WatchGateway.swift */,
@@ -213,6 +223,7 @@
 			isa = PBXGroup;
 			children = (
 				2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */,
+				679D3C29675AB9FFF6C3C123 /* HandsFreeTests.swift */,
 				9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */,
 			);
 			path = OpenChatNativeTests;
@@ -271,6 +282,7 @@
 		BDA3D37B994D361696CE862A /* Voice */ = {
 			isa = PBXGroup;
 			children = (
+				9455098CE05563D22372FEEB /* ApprovalDesk.swift */,
 				9CCF230E6FCEF0F46A150ED9 /* PhoneVoice.swift */,
 				08FEF074701A085DB204F83F /* SimulatorFixture.swift */,
 			);
@@ -313,6 +325,7 @@
 		F0158C6C1F6D949A5D795978 /* OpenChatVoice */ = {
 			isa = PBXGroup;
 			children = (
+				4E9E683576BA2773BDF5CB7E /* HandsFree.swift */,
 				728EBE665B09FA36B8896313 /* VoiceIntents.swift */,
 				7780BD65051F4036CC860546 /* VoiceMemory.swift */,
 				FCE0AE7D915C9243CE04ED4C /* VoiceMessenger.swift */,
@@ -494,11 +507,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				2C33558ED0B45A9B8FB6F4BE /* APIClient.swift in Sources */,
+				DDDC5FE1E657623D22546BF9 /* ApprovalDesk.swift in Sources */,
 				F181FE8B79515AA21E45C63C /* AvatarView.swift in Sources */,
 				9A99D367A7E589C815DC3588 /* ChatModels.swift in Sources */,
 				0FC67120A6F9AC0C4F5446BB /* ChatSocket.swift in Sources */,
 				1400E37828390492581B2595 /* ChatView.swift in Sources */,
 				1C80EA64407FDFEEBF6AF073 /* ConversationListView.swift in Sources */,
+				5449948B2B0B950C03C45E37 /* HandsFree.swift in Sources */,
 				6B755FD7B56D83123C01D7DF /* KeychainStore.swift in Sources */,
 				D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */,
 				58156B3014831C19823CCA65 /* OpenChatNativeApp.swift in Sources */,
@@ -518,6 +533,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */,
+				9EF71F2BF5687718A8AFB3FB /* HandsFreeTests.swift in Sources */,
 				69624AF5F333EEB4B97A4759 /* VoiceTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -543,6 +559,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8C98F2A0B82C34DFD317B4AD /* HandsFree.swift in Sources */,
+				1DB9006A749E794A5F663B5C /* HandsFreeIntents.swift in Sources */,
 				B636D89D4E649D6A9D639292 /* OpenChatWatchApp.swift in Sources */,
 				7D350AD7E78A8C41E246104A /* ReadAloud.swift in Sources */,
 				E941CBF903870648C9CAF541 /* VoiceIntents.swift in Sources */,
@@ -703,7 +721,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.3.1;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				OC_BUILD_TIME_UTC = "";
@@ -837,7 +855,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.3.1;
+				MARKETING_VERSION = 0.4.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OC_BUILD_TIME_UTC = "";

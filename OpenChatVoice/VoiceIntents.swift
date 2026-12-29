@@ -18,6 +18,8 @@ enum VoiceRuntime {
         review(VoiceDraft(people: people, text: text, directory: directory))
         return "Check the name and the words, then tap Send."
     }
+    /// The Watch learned what happened to a queued message.
+    @MainActor static var queueChanged: () -> Void = {}
     static func refreshSpokenNames() { OpenChatShortcuts.updateAppShortcutParameters() }
 }
 
@@ -76,8 +78,8 @@ extension AppIntent {
     }
 
     /// Throws if the person cancels, so nothing after this line runs without a yes.
-    @MainActor func confirmSend(label: String, text: String) async throws {
-        let words = VoiceMessenger.confirmation(label: label, text: text)
+    @MainActor func confirmSend(label: String, text: String, first: String = "") async throws {
+        let words = first + VoiceMessenger.confirmation(label: label, text: text)
         voiceLog.notice("confirmation requested")
         do {
             if #available(iOS 18.0, watchOS 11.0, macCatalyst 18.0, macOS 15.0, *) {
@@ -244,6 +246,7 @@ struct ReplyOpenChatIntent: AppIntent {
     }
 }
 
+#if !os(watchOS)
 /// Every phrase must contain the app name, and may hold at most one parameter.
 /// Free text cannot go in a phrase, so Siri asks for the words in a second turn.
 struct OpenChatShortcuts: AppShortcutsProvider {
@@ -270,3 +273,4 @@ struct OpenChatShortcuts: AppShortcutsProvider {
         ], shortTitle: "Reply", systemImageName: "arrowshape.turn.up.left.fill")
     }
 }
+#endif

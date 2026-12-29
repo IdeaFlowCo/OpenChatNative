@@ -82,8 +82,17 @@ extension Conversation {
 /// Answers the Watch. Created at launch because the system can start the app in the background for a Watch message.
 final class PhoneWatchRelay: NSObject, WCSessionDelegate {
     private let responder: WireResponder
+    private let desk: ApprovalDesk
 
     init(gateway: any VoiceGateway) {
+        desk = ApprovalDesk(gateway: gateway) { accountID in
+            await MainActor.run {
+                ApprovalDesk.Rules(on: HandsFreeSettings.on,
+                                   unlocked: LockPolicy.permits(phoneUnlocked: UIApplication.shared.isProtectedDataAvailable,
+                                                                allowWhileLocked: UserDefaults.standard.bool(forKey: LockPolicy.key)),
+                                   allowed: HandsFreeSettings.allowed(accountID))
+            }
+        }
         responder = WireResponder(gateway: gateway) {
             await MainActor.run {
                 LockPolicy.permits(phoneUnlocked: UIApplication.shared.isProtectedDataAvailable,
@@ -96,7 +105,32 @@ final class PhoneWatchRelay: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
-    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {}
+    func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        guard state == .activated else { return }
+        Task { @MainActor in
+            HandsFreeSettings.push()
+            for result in await desk.settleUnfinished() { await report(result) }
+        }
+    }
+
+    /// A queued approval from the Watch. The system may have started this app in the background to deliver it.
+    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        guard let data = userInfo[HandsFree.approvalField] as? Data, data.count <= 16_384,
+              let approval = try? JSONDecoder().decode(Approval.self, from: data) else { return }
+        Task { @MainActor in
+            let background = UIApplication.shared.beginBackgroundTask(withName: "Watch approval")
+            if let result = await desk.handle(approval) { await report(result) }
+            UIApplication.shared.endBackgroundTask(background)
+        }
+    }
+    @MainActor private func report(_ result: ApprovalResult) async {
+        if !result.isRepeat { await HandsFreeSettings.notify(result) }
+        if WCSession.default.activationState == .activated, let data = try? JSONEncoder().encode(result) {
+            WCSession.default.transferUserInfo([HandsFree.resultField: data])
+        }
+    }
+    /// A list published before the Watch app was installed never arrives, so offer it again.
+    func sessionWatchStateDidChange(_ session: WCSession) { Task { @MainActor in HandsFreeSettings.push() } }
     func sessionDidBecomeInactive(_ session: WCSession) {}
     func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 
@@ -130,6 +164,7 @@ struct VoiceSettingsView: View {
                 } footer: {
                     Text("When off, your Watch can read and send only while this iPhone is unlocked. Your Watch must be unlocked either way.")
                 }
+                HandsFreeSection()
                 Section("Build") {
                     LabeledContent("Version", value: "\(BuildInfo.version) (\(BuildInfo.number))")
                     LabeledContent("Built (UTC)", value: BuildInfo.built)
