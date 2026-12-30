@@ -70,9 +70,12 @@ actor VoiceMemory {
         if let first = running[key] { return try await first.value }
         let task = Task { try await send() }
         running[key] = task
-        defer { running[key] = nil }
+        defer { running[key] = nil; tried() }
         return try await task.value
     }
+    /// Called after every try, however it ended and wherever it began, so that a screen can show a new doubt at once.
+    private var tried: @Sendable () -> Void = {}
+    func afterEveryTry(_ call: @escaping @Sendable () -> Void) { tried = call }
 
     /// This attempt certainly did not arrive. True if that settles the id, false if an earlier attempt is still unknown.
     func giveUp(_ id: String) -> Bool {

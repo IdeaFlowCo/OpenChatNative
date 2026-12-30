@@ -128,6 +128,30 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(stored.count, 1)
     }
 
+    /// The Watch list learns of a doubt when the try ends, not at the next launch. Saying the words again,
+    /// before and after a relaunch, still leaves one copy, and then the doubt is gone.
+    func testADoubtIsAnnouncedAndRepeatingEndsItWithOneCopy() async throws {
+        let gateway = FakeGateway(directory([maya])), voice = messenger(gateway)
+        let news = expectation(description: "told after each try"); news.expectedFulfillmentCount = 2
+        await voice.memory.afterEveryTry { news.fulfill() }
+        await gateway.set(faults: Array(repeating: .afterStoring, count: 4), readsFail: true)
+        for _ in 1...2 {
+            do { try await voice.sendConfirmed("Unsure", to: maya, accountID: "me"); XCTFail() }
+            catch { XCTAssertEqual(error as? VoiceFailure, .unconfirmed) }
+            let doubts = await voice.memory.unsettled()
+            XCTAssertEqual(doubts.map(\.conversationID), [maya.id])
+        }
+        await fulfillment(of: [news], timeout: 1)
+        await gateway.set(faults: [])
+        let relaunched = messenger(gateway)
+        let result = try await relaunched.sendConfirmed("Unsure", to: maya, accountID: "me")
+        XCTAssertEqual(result, .once)
+        let left = await relaunched.memory.unsettled(), ids = await gateway.sends.map(\.id), stored = await gateway.stored
+        XCTAssertEqual(left, [])
+        XCTAssertEqual(Set(ids).count, 1)
+        XCTAssertEqual(stored.count, 1)
+    }
+
     func testTheSameWordsAfterSuccessAreANewMessage() async throws {
         let gateway = FakeGateway(directory([maya]))
         let voice = messenger(gateway)

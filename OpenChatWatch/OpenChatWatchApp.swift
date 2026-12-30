@@ -10,6 +10,7 @@ import UserNotifications
         _model = StateObject(wrappedValue: model)
         VoiceRuntime.review = { model.draft = $0 }
         VoiceRuntime.queueChanged = { Task { await model.lookAtQueue() } }
+        Task { await VoiceRuntime.messenger.memory.afterEveryTry { Task { await model.lookAtQueue() } } }
         VoiceRuntime.said = { model.said = $0; Task { await model.refresh() } }
     }
     var body: some Scene {
