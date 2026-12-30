@@ -92,7 +92,10 @@ actor VoiceMemory {
         return (try? load())?.attempts.contains { $0.key == key } ?? false
     }
     func hasUnsettled() -> Bool { (try? load()).map { !$0.attempts.isEmpty } ?? true }
-    func unsettled() -> [Attempt] { (try? load())?.attempts ?? [] }
+    /// The doubts to show. A first try that is still running is not one yet.
+    func unsettled() -> [Attempt] {
+        ((try? load())?.attempts ?? []).filter { running[$0.key] == nil || $0.tries ?? 1 > 1 }
+    }
     /// The person looked in OpenChat and wants the same words to count as new.
     func dismiss(_ ids: [String]) { forget { ids.contains($0.id) && running[$0.key] == nil } }
 

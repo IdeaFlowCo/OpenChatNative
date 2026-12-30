@@ -152,6 +152,21 @@ final class VoiceTests: XCTestCase {
         XCTAssertEqual(stored.count, 1)
     }
 
+    /// The Watch once showed "Sent to Omar" and "may already have been sent" together: it had looked during the send.
+    func testAFirstTryStillRunningIsNotShownAsADoubt() async throws {
+        let gateway = FakeGateway(directory([maya])), voice = messenger(gateway)
+        await gateway.setDelay(.milliseconds(300))
+        let sending = Task { try await voice.sendConfirmed("Running late", to: maya, accountID: "me") }
+        try await Task.sleep(for: .milliseconds(100))
+        let started = await gateway.sends.count, during = await voice.memory.unsettled(), recorded = await voice.memory.hasUnsettled()
+        XCTAssertEqual(started, 1)
+        XCTAssertEqual(during, [])
+        XCTAssertTrue(recorded) // Still on record, in case the app stops here.
+        _ = try await sending.value
+        let after = await voice.memory.unsettled()
+        XCTAssertEqual(after, [])
+    }
+
     func testTheSameWordsAfterSuccessAreANewMessage() async throws {
         let gateway = FakeGateway(directory([maya]))
         let voice = messenger(gateway)
