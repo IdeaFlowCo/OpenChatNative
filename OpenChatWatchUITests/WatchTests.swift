@@ -345,10 +345,22 @@ extension WatchTests {
         XCTAssertNotEqual(app.state, .runningForeground)
     }
 
-    /// "Don't Allow", while the system asks about notifications.
+    private var carousel: XCUIApplication { XCUIApplication(bundleIdentifier: "com.apple.Carousel") }
+    /// "Don't Allow", while the system asks about notifications. The button starts below the edge of a 40 mm screen.
     @MainActor private func question() -> XCUIElement? {
-        let no = NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")
-        return windows.lazy.map { $0.buttons.matching(no).firstMatch }.first { $0.exists && $0.isHittable }
+        let no = carousel.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")).firstMatch
+        return no.exists ? no : nil
+    }
+    @MainActor private func awaitQuestion(_ seconds: TimeInterval) -> XCUIElement? {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while Date() < end { if let found = question() { return found }; RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.5)) }
+        return nil
+    }
+    @MainActor private func refuse(_ no: XCUIElement, _ name: String) throws {
+        for _ in 0..<6 where !no.isHittable { nudge(carousel) }
+        snapshot(name)
+        try need(no.isHittable, "A Don't Allow button that can be tapped")
+        no.tap()
     }
 
     /// Needs a Watch that was never asked, with hands-free on. While the question is open the link to the iPhone is down,
@@ -356,14 +368,13 @@ extension WatchTests {
     @MainActor func testFreshWatchLoadsPeopleBeforeAskingAndKeepsThemAfterNo() async throws {
         let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
         app.launch()
-        for _ in 0..<120 where question() == nil { try await Task.sleep(for: .milliseconds(500)) }
+        let asked = awaitQuestion(60)
         snapshot("watch-ask-1-question")
-        let asked = question()
-        try need(asked != nil, "The system's question (is this Watch fresh?)")
+        guard let asked else { return try need(false, "The system's question (is this Watch fresh?)") }
         XCTAssertTrue(maya.exists, "The people must be loaded before the question comes")
         XCTAssertFalse(shown("can't reach", wait: 1))
         try await Task.sleep(for: .seconds(8)) // Longer than the app waits for the link.
-        asked?.tap()
+        try refuse(asked, "watch-ask-1-question-buttons")
         try await Task.sleep(for: .seconds(3))
         snapshot("watch-ask-2-refused")
         XCTAssertNil(question())
@@ -438,10 +449,10 @@ extension WatchTests {
     /// Not a check of the app. Answers the question about notifications with "Don't Allow", so that it cannot cover other tests.
     @MainActor func testSetupAnswersTheNotificationQuestion() throws {
         app.launch()
-        for _ in 0..<20 where question() == nil { Thread.sleep(forTimeInterval: 0.5) }
+        let asked = awaitQuestion(15)
         snapshot("watch-setup-1-question")
-        guard let answer = question() else { return }
-        answer.tap()
+        guard let asked else { return }
+        try refuse(asked, "watch-setup-1-question-buttons")
         Thread.sleep(forTimeInterval: 3)
         snapshot("watch-setup-2-answered")
         XCTAssertNil(question())
