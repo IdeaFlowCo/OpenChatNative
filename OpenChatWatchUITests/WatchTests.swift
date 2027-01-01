@@ -192,8 +192,10 @@ final class WatchTests: XCTestCase {
         let match = NSPredicate(format: "label CONTAINS[c] %@", text)
         for _ in 0..<wait * 2 {
             for window in windows {
-                let element = window.descendants(matching: .any).matching(match).firstMatch
-                if element.exists && element.isHittable { return element }
+                let all = window.descendants(matching: .any).matching(match)
+                if all.firstMatch.exists, all.firstMatch.isHittable { return all.firstMatch }
+                // A row behind an open sheet can match first.
+                if let element = all.allElementsBoundByIndex.first(where: \.isHittable) { return element }
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
@@ -233,7 +235,8 @@ final class WatchTests: XCTestCase {
 
     @MainActor func testShortcutConfirmsBeforeSendingOnWatch() throws {
         try run("Send Message")
-        let person = find("omar@example.com")
+        var person = find("omar@example.com", wait: 4) // Lower when others wrote later.
+        for _ in 0..<12 where person == nil { nudge(shortcuts); person = find("omar@example.com", wait: 1) }
         snapshot("watch-send-1-who")
         try XCTUnwrap(person).tap()
         Thread.sleep(forTimeInterval: 3)

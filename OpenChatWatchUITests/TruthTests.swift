@@ -62,7 +62,8 @@ extension WatchTests {
         let load = app.buttons["Load people"].exists
         let send = try compose(second)
         capture("watch-lost-2-review")
-        let named = shown("Alex Kim (alex@design.example)", wait: 1)
+        // The heading of the review itself. Older lines behind it also hold the email.
+        let named = app.staticTexts.matching(NSPredicate(format: "label == 'Alex Kim (alex@design.example)'")).allElementsBoundByIndex.contains(where: \.isHittable)
         send.tap()
         try await Task.sleep(for: .seconds(1))
         let stale = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Sent to'")).count
