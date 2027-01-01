@@ -30,9 +30,11 @@ The Watch holds no token. It asks the iPhone app over WatchConnectivity, one req
 
 The Watch saves the last list of names in protected storage so that a name can be matched before the app opens. The list is checked again before anything is sent.
 
+The app loads the people once each time it comes to the front without them, and never on a timer. A failed try leaves no list. A list older than a minute, when the app comes back to it, says when it is from. The question about notifications comes only with hands-free on, and only after the people are on the screen: while it is open, the Watch has no link to the iPhone.
+
 ## Hands-free sending from the Watch (test, off by default)
 
-Say “Send hands free with OpenChat” or “Message Maya Chen hands free with OpenChat”. Siri asks who and what, repeats both, and waits for a yes, without opening the app. The Watch then queues the approval for the iPhone and says “Queued on your iPhone… It isn't sent yet.” Ask “Did my OpenChat message send?” for the answer. The iPhone also posts a notification.
+Say “Send hands free with OpenChat” or “Message Maya Chen hands free with OpenChat”. Siri asks who and what, repeats both, and waits for a yes, without opening the app. The Watch then queues the approval for the iPhone and says “Queued on your iPhone… It isn't sent yet.” Ask “Did my OpenChat message send?” for the answer. The iPhone also posts a notification, if it is allowed to.
 
 Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, then allow people one by one. Groups are not offered.
 
@@ -42,7 +44,7 @@ Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, the
 - **One attempt.** The approval is written to a ledger before any work. A repeat delivery is never sent again. If the server's answer is lost, the iPhone looks for the message and otherwise says it can't tell. It never resends by itself. Saying the same words again makes a new approval with the same message id, so there is still one copy. An unreadable ledger sends nothing.
 - **A refusal looks first.** Expired, used, switched off, locked, signed out or another account: before it answers, the iPhone looks for the message id, because the Watch's Send button may have sent the same words. It reads only to compare ids, also while locked, and shows nothing. This route never says “Nothing was sent”. It says the iPhone did not send it and, unless it found the message, to check OpenChat before sending again.
 - **The Watch has the last word.** It knows whether another try settled the id, and corrects the iPhone's answer. An answer to an older try never clears the id. An answer that changes later is announced again.
-- **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. An expired approval that arrives later is not sent, and the iPhone says so.
+- **Silence is reported.** If no result reaches the Watch, it posts a notification just after five minutes saying the iPhone hasn't answered. If the Watch may not show notifications, it says so right after the yes and asks the person to open OpenChat later. The iPhone's settings say the same about its own notices. Sending does not depend on either permission. An expired approval that arrives later is not sent, and the iPhone says so.
 - **While the iPhone is locked it sends nothing by default**, which rules out most pocket use. That is the open product decision: see the lock setting above.
 
 Why the ordinary Watch actions open the app and this one doesn't: `isReachable` on the Watch needs the app in front, while [`transferUserInfo`](https://developer.apple.com/documentation/watchconnectivity/wcsession/transferuserinfo(_:)) is queued and "continues even if the app is suspended". [`requestConfirmation`](https://developer.apple.com/documentation/appintents/appintent/requestconfirmation(conditions:actionname:dialog:)) (watchOS 11) returns only on a yes and throws on cancel.

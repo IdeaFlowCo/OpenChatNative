@@ -5,6 +5,7 @@ Mirrors the documented contract: a repeated client id by the same sender in the
 same conversation returns the stored message instead of creating another.
 POST /fixture/lose-next-ack stores the next message, then drops the connection.
 POST /fixture/hush does that for every message and every look at messages, until POST /fixture/speak.
+POST /fixture/shut makes the list of conversations fail, until POST /fixture/open.
 GET /fixture/state returns every stored message and the request log.
 """
 import json, sys, threading, time
@@ -18,7 +19,7 @@ PEOPLE = {
     "conv-omar": {"id": "u4", "name": "Omar Haddad", "email": "omar@example.com"},
 }
 lock = threading.Lock()
-log, read, lose, hush = [], {}, [False], [False]
+log, read, lose, hush, shut = [], {}, [False], [False], [False]
 clock = [time.time() - 3600]
 
 def stamp():
@@ -58,11 +59,13 @@ class Handler(BaseHTTPRequestHandler):
             if parts[0] == "fixture":
                 if parts[1] == "lose-next-ack": lose[0] = True; return self.reply(200, {"ok": True})
                 if parts[1] in ("hush", "speak"): hush[0] = parts[1] == "hush"; return self.reply(200, {"ok": True})
+                if parts[1] in ("shut", "open"): shut[0] = parts[1] == "shut"; return self.reply(200, {"ok": True})
                 if parts[1] == "state": return self.reply(200, {"messages": messages, "log": log})
             log.append(f"{self.command} {self.path}")
             if parts[:3] != ["api", "chat", "conversations"]: return self.reply(404, {"error": "not found"})
             if self.headers.get("Authorization") != "Bearer synthetic": return self.reply(401, {"error": "sign in"})
             if len(parts) == 3:
+                if shut[0]: return self.reply(503, {"error": "closed for a test"})
                 rows = [conversation(c, p) for c, p in PEOPLE.items()]
                 return self.reply(200, sorted(rows, key=lambda r: r["lastMessageAt"] or "", reverse=True))
             cid = parts[3]

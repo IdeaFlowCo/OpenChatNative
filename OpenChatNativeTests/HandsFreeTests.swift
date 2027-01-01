@@ -188,6 +188,13 @@ final class HandsFreeTests: XCTestCase {
         XCTAssertEqual(fresh.tries, 1)
     }
 
+    /// Refusing notifications must not promise a warning that cannot come.
+    func testQueuedWordsSayWhenTheWatchCannotNotify() {
+        XCTAssertEqual(HandsFreeStore.queued("Maya Chen", watchCanNotify: true), HandsFreeStore.queued("Maya Chen"))
+        XCTAssertEqual(HandsFreeStore.queued("Maya Chen", watchCanNotify: false),
+                       "Queued on your iPhone for Maya Chen. It isn't sent yet. Notifications aren't allowed on this Watch, so open OpenChat later to check.")
+    }
+
     func testDamagedLedgerSendsNothing() async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("not json".utf8).write(to: ledger)

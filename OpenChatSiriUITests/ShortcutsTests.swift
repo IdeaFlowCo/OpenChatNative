@@ -202,4 +202,37 @@ final class HandsFreeSetupTests: XCTestCase {
         for person in ["Maya Chen", "Alex Kim (alex@design.example)", "Alex Kim (alex@sales.example)"] { flip(person, to: "1") }
         shot("handsfree-phone-2-allowed")
     }
+
+    /// Needs an iPhone that was never asked. Refusing keeps hands-free on, and the app says that no notice will come.
+    @MainActor func testRefusingNotificationsKeepsHandsFreeAndSaysSo() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication(), springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        app.launchArguments = ["--fixture-url", ProcessInfo.processInfo.environment["FIXTURE_URL"] ?? "http://localhost:8743"]
+        app.launch()
+        func shot(_ name: String) {
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
+        }
+        XCTAssertTrue(app.staticTexts["Maya Chen"].firstMatch.waitForExistence(timeout: 20))
+        for button in app.navigationBars.buttons.allElementsBoundByIndex {
+            button.tap()
+            if app.buttons["Siri and Watch"].waitForExistence(timeout: 2) { break }
+            app.tap()
+        }
+        app.buttons["Siri and Watch"].tap()
+        let master = app.switches["Send by voice from Watch without a tap"].firstMatch
+        for _ in 0..<5 where !(master.exists && master.isHittable) { app.swipeUp(velocity: .slow) }
+        func flip() { master.switches.firstMatch.exists ? master.switches.firstMatch.tap() : master.tap() }
+        if master.value as? String == "1" { flip() }
+        XCTAssertEqual(master.value as? String, "0")
+        flip()
+        let no = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")).firstMatch
+        XCTAssertTrue(no.waitForExistence(timeout: 10), "The system's question (is this iPhone fresh?)")
+        shot("phone-refuse-1-question")
+        no.tap()
+        let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'may not show notifications on this iPhone'")).firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 10))
+        shot("phone-refuse-2-says-so")
+        XCTAssertEqual(master.value as? String, "1", "Hands-free stays on")
+        XCTAssertTrue(app.buttons["Open Notification Settings"].exists)
+    }
 }

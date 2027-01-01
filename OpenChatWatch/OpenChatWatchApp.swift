@@ -1,5 +1,6 @@
 import SwiftUI
 import UserNotifications
+import WatchKit
 
 @main struct OpenChatWatchApp: App {
     @StateObject private var model: WatchModel
@@ -19,38 +20,46 @@ import UserNotifications
     }
 }
 
-@MainActor final class WatchModel: ObservableObject {
-    @Published var directory: VoiceDirectory?
-    @Published var problem: String?
+@MainActor final class WatchModel: PeopleList {
     @Published var said: String?
     @Published var draft: VoiceDraft?
-    @Published var loading = false
     @Published var queued: String?
     @Published var unsettled: [VoiceMemory.Attempt] = []
+    private var asking = false
+
+    init() { super.init { try await VoiceRuntime.messenger.directory() } }
 
     func lookAtQueue() async {
         unsettled = await HandsFreeStore.shared.doubts(now: Date(), VoiceRuntime.messenger.memory)
         queued = await HandsFreeStore.shared.status(now: Date(), memory: VoiceRuntime.messenger.memory)
         await WatchGateway.shared.takeNames()
-        if (try? await HandsFreeStore.shared.names()) != nil {
-            VoiceRuntime.refreshSpokenNames()
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        }
+        if (try? await HandsFreeStore.shared.names()) != nil { VoiceRuntime.refreshSpokenNames() }
     }
 
-    func refresh() async {
-        guard !loading else { return }
-        loading = true
-        defer { loading = false }
-        do {
-            directory = try await VoiceRuntime.messenger.directory()
-            problem = nil
-            VoiceRuntime.refreshSpokenNames()
-        } catch {
-            directory = nil
-            problem = error.localizedDescription
-        }
+    override func becameActive() async {
+        await super.becameActive()
+        await askToNotify()
+    }
+
+    override func refresh() async {
+        await super.refresh()
         unsettled = await HandsFreeStore.shared.doubts(now: Date(), VoiceRuntime.messenger.memory)
+        if directory != nil { VoiceRuntime.refreshSpokenNames() }
+    }
+
+    /// Only hands-free sending needs notices. The question covers the app, and the link to the iPhone is down for
+    /// as long as it stays, so it waits until the people are on the screen. Any answer leaves them there.
+    private func askToNotify() async {
+        guard directory != nil, !asking else { return }
+        asking = true
+        defer { asking = false }
+        await WatchGateway.shared.takeNames()
+        let center = UNUserNotificationCenter.current()
+        guard (try? await HandsFreeStore.shared.names()) != nil,
+              await center.notificationSettings().authorizationStatus == .notDetermined else { return }
+        try? await Task.sleep(for: .seconds(1)) // Time to see the list.
+        guard directory != nil, !loading, draft == nil, WKApplication.shared().applicationState == .active else { return }
+        _ = try? await center.requestAuthorization(options: [.alert, .sound])
     }
 }
 
@@ -80,6 +89,12 @@ struct ChatsView: View {
                     await model.lookAtQueue()
                 }
                 if let directory = model.directory {
+                    if let since = model.oldSince {
+                        Button { Task { await model.refresh() } } label: {
+                            Text("List from \(since.formatted(date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)). Tap to refresh.")
+                                .font(.caption2)
+                        }
+                    }
                     ForEach(directory.recipients) { person in
                         NavigationLink(value: person) {
                             HStack {
@@ -114,8 +129,12 @@ struct ChatsView: View {
             .navigationTitle("OpenChat")
             .navigationDestination(for: VoiceRecipient.self) { ThreadView(person: $0) }
         }
-        .task { await model.refresh() }
-        .task(id: phase) { if phase == .active { await model.lookAtQueue() } }
+        // Not tied to the view's own task, which would stop a load halfway when the screen goes dark.
+        .onChange(of: phase, initial: true) {
+            guard phase == .active else { return }
+            Task { await model.lookAtQueue() }
+            Task { await model.becameActive() }
+        }
     }
 }
 

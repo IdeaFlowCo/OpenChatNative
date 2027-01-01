@@ -72,7 +72,7 @@ struct HandsFreeSendIntent: AppIntent {
         // Only a yes gets here. The clock starts now, not when the question was asked.
         try await WatchGateway.shared.queue(
             Approval(accountID: account, conversationID: person.id, label: label, text: words, approvedAt: Date()), memory)
-        return HandsFreeStore.queued(label)
+        return HandsFreeStore.queued(label, watchCanNotify: await WatchGateway.canNotify())
     }
 }
 
@@ -130,6 +130,12 @@ extension WatchGateway {
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: HandsFree.lifetime + 15, repeats: false)
         try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: approval.id, content: content, trigger: trigger))
+    }
+
+    /// Without this, silence from the iPhone stays silent, and the person has to be told to look.
+    static func canNotify() async -> Bool {
+        let now = await UNUserNotificationCenter.current().notificationSettings()
+        return now.authorizationStatus == .authorized && now.alertSetting != .disabled
     }
 
     private func activated() async -> Bool {

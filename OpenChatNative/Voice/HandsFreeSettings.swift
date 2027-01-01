@@ -25,6 +25,10 @@ import WatchConnectivity
         try? WCSession.default.updateApplicationContext([HandsFree.namesField: data])
     }
 
+    static func canNotify() async -> Bool {
+        let now = await UNUserNotificationCenter.current().notificationSettings()
+        return now.authorizationStatus == .authorized && now.alertSetting != .disabled
+    }
     static func askToNotify() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
     static func notify(_ result: ApprovalResult) async {
         let content = UNMutableNotificationContent()
@@ -39,10 +43,19 @@ struct HandsFreeSection: View {
     @EnvironmentObject private var session: SessionStore
     @AppStorage(HandsFree.switchKey) private var on = false
     @State private var allowed: Set<String> = []
+    @State private var canNotify = true
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Section {
             Toggle("Send by voice from Watch without a tap", isOn: $on)
+            if on, !canNotify {
+                Text("OpenChat may not show notifications on this iPhone, so it can't tell you whether a message was sent. Hands-free still works. Check in OpenChat on your Watch.")
+                    .font(.footnote)
+                Button("Open Notification Settings") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
+                }
+            }
             if on, let directory = session.voiceDirectory {
                 ForEach(HandsFreeNames.offered(directory)) { person in
                     Toggle(directory.label(person), isOn: Binding(
@@ -61,7 +74,11 @@ struct HandsFreeSection: View {
         .onAppear { allowed = HandsFreeSettings.allowed(session.voiceDirectory?.accountID ?? "") }
         .onChange(of: on) { _, isOn in
             HandsFreeSettings.publish(session.voiceDirectory)
-            if isOn { Task { await HandsFreeSettings.askToNotify() } }
+            if isOn { Task { await HandsFreeSettings.askToNotify(); canNotify = await HandsFreeSettings.canNotify() } }
+        }
+        .onChange(of: phase, initial: true) {
+            // While the first question is open there is no answer to report yet.
+            if phase == .active, on { Task { canNotify = await HandsFreeSettings.canNotify() } }
         }
     }
 }

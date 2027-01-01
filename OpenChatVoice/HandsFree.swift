@@ -189,6 +189,10 @@ actor HandsFreeStore {
         await memory.dismiss(cleared)
     }
     static func queued(_ label: String) -> String { "Queued on your iPhone for \(label). It isn't sent yet." }
+    /// For the moment after the yes. Later warnings reach the wrist only if this Watch may show them.
+    static func queued(_ label: String, watchCanNotify: Bool) -> String {
+        queued(label) + (watchCanNotify ? "" : " Notifications aren't allowed on this Watch, so open OpenChat later to check.")
+    }
     static func noAnswer(_ label: String) -> String { "Your iPhone hasn't answered about your message to \(label). It may already have been sent. Check OpenChat before you send it again." }
 
     /// An unreadable file is an error, not an empty queue.

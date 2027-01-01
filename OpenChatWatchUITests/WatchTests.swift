@@ -345,14 +345,99 @@ extension WatchTests {
         XCTAssertNotEqual(app.state, .runningForeground)
     }
 
-    /// Not a check of the app. On a Watch that was never asked, the question about notifications covers the app, and the
-    /// link to the iPhone is down for as long as it stays. This answers "Don't Allow", so that the other tests can run.
+    /// "Don't Allow", while the system asks about notifications.
+    @MainActor private func question() -> XCUIElement? {
+        let no = NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")
+        return windows.lazy.map { $0.buttons.matching(no).firstMatch }.first { $0.exists && $0.isHittable }
+    }
+
+    /// Needs a Watch that was never asked, with hands-free on. While the question is open the link to the iPhone is down,
+    /// so the people must be there before it comes, and refusing must leave them there. Refresh is never touched.
+    @MainActor func testFreshWatchLoadsPeopleBeforeAskingAndKeepsThemAfterNo() async throws {
+        let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
+        app.launch()
+        for _ in 0..<120 where question() == nil { try await Task.sleep(for: .milliseconds(500)) }
+        snapshot("watch-ask-1-question")
+        let asked = question()
+        try need(asked != nil, "The system's question (is this Watch fresh?)")
+        XCTAssertTrue(maya.exists, "The people must be loaded before the question comes")
+        XCTAssertFalse(shown("can't reach", wait: 1))
+        try await Task.sleep(for: .seconds(8)) // Longer than the app waits for the link.
+        asked?.tap()
+        try await Task.sleep(for: .seconds(3))
+        snapshot("watch-ask-2-refused")
+        XCTAssertNil(question())
+        try need(maya.exists, "Maya Chen after Don't Allow")
+        try showMaya().tap()
+        try need(app.staticTexts["I can do 12:30"].waitForExistence(timeout: 15), "Her messages after Don't Allow")
+        snapshot("watch-ask-3-thread")
+        app.terminate(); app.launch()
+        _ = try showMaya()
+        try await Task.sleep(for: .seconds(4))
+        snapshot("watch-ask-4-opened-again")
+        XCTAssertNil(question(), "Asked once only")
+    }
+
+    /// Run after the test above, on the same Watch. No notice can come, so the words after the yes must say so.
+    @MainActor func testHandsFreeStillQueuesAfterRefusingNotifications() throws {
+        try startHandsFree("Maya Chen", "Leaving now", "watch-refused")
+        let send = windows.lazy.map { $0.buttons["Send"] }.first { $0.exists && $0.isHittable }
+        try XCTUnwrap(send).tap()
+        let queued = find("Queued on your iPhone")
+        snapshot("watch-refused-4-queued")
+        XCTAssertNotNil(queued)
+        XCTAssertNotNil(find("Notifications aren't allowed on this Watch", wait: 2))
+        let text = status()
+        snapshot("watch-refused-5-app")
+        XCTAssertTrue(text.contains("for Maya Chen. It isn't sent yet."), text)
+    }
+
+    /// The first try fails. Coming back to the app must try again, without Refresh, and an old list must say that it is old.
+    @MainActor func testPeopleComeBackWhenTheAppBecomesActive() async throws {
+        let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
+        func lists() async throws -> Int {
+            let state = try JSONSerialization.jsonObject(with: await fixture("state", "GET")) as! [String: Any]
+            return (state["log"] as! [String]).filter { $0.hasPrefix("GET /api/chat/conversations") && !$0.contains("messages") }.count
+        }
+        func leaveAndReturn(after seconds: Double) async throws {
+            XCUIDevice.shared.press(.home)
+            try await Task.sleep(for: .seconds(seconds))
+            XCTAssertNotEqual(app.state, .runningForeground)
+            app.activate()
+        }
+        _ = try await fixture("shut")
+        addTeardownBlock { _ = try await self.fixture("open") }
+        app.launch()
+        let problem = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'offline' OR label CONTAINS 'reach'")).firstMatch
+        try need(problem.waitForExistence(timeout: 40), "The problem")
+        capture("watch-back-1-no-list")
+        XCTAssertFalse(maya.exists)
+        let before = try await lists()
+        try await Task.sleep(for: .seconds(20))
+        let waited = try await lists()
+        XCTAssertEqual(waited, before, "An app left open must not keep asking")
+
+        _ = try await fixture("open")
+        try await leaveAndReturn(after: 3)
+        let back = maya.waitForExistence(timeout: 25)
+        capture("watch-back-2-returned")
+        try need(back, "Maya Chen after coming back")
+        XCTAssertFalse(shown("List from", wait: 1))
+
+        try await leaveAndReturn(after: 65)
+        let old = shown("List from", wait: 10)
+        capture("watch-back-3-old-list")
+        XCTAssertTrue(old, "A list from before must not look new")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'List from'")).firstMatch.tap()
+        let gone = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'List from'")).firstMatch.waitForNonExistence(timeout: 20)
+        capture("watch-back-4-refreshed")
+        XCTAssertTrue(gone)
+        XCTAssertTrue(maya.exists)
+    }
+
+    /// Not a check of the app. Answers the question about notifications with "Don't Allow", so that it cannot cover other tests.
     @MainActor func testSetupAnswersTheNotificationQuestion() throws {
         app.launch()
-        let no = NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")
-        func question() -> XCUIElement? {
-            windows.lazy.map { $0.buttons.matching(no).firstMatch }.first { $0.exists && $0.isHittable }
-        }
         for _ in 0..<20 where question() == nil { Thread.sleep(forTimeInterval: 0.5) }
         snapshot("watch-setup-1-question")
         guard let answer = question() else { return }
