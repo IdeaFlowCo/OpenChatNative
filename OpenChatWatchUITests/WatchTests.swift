@@ -31,10 +31,10 @@ final class WatchTests: XCTestCase {
         let state = try JSONSerialization.jsonObject(with: await fixture("state", "GET")) as! [String: Any]
         return (state["messages"] as! [[String: Any]]).filter { $0["content"] as? String == words }.count
     }
-    @MainActor func send(_ words: String) {
-        showMaya().tap()
+    @MainActor func send(_ words: String) throws {
+        try showMaya().tap()
         let field = app.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 15))
+        try need(field.waitForExistence(timeout: 15), "The message field")
         Thread.sleep(forTimeInterval: 2)
         for _ in 0..<8 where !field.isHittable { app.swipeUp() }
         field.tap()
@@ -44,17 +44,36 @@ final class WatchTests: XCTestCase {
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
         let send = app.buttons["Send"]
         if !send.waitForExistence(timeout: 5) { app.buttons["Review"].tap() }
-        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        try need(send.waitForExistence(timeout: 5), "The Send button")
         for _ in 0..<4 where !send.isHittable { app.swipeUp(velocity: .slow) }
         send.tap()
     }
-    /// Cards can push the people below the screen, and a row there does not exist until the list scrolls to it.
-    @MainActor func showMaya() -> XCUIElement {
+    struct Missing: Error, CustomStringConvertible { let description: String }
+    /// Ends the test here with a picture and the screen tree. `continueAfterFailure` does not stop an async test.
+    @MainActor func need(_ ok: Bool, _ what: String) throws {
+        guard !ok else { return }
+        capture("missing-" + what.replacingOccurrences(of: " ", with: "-"))
+        let screen = app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
+        throw Missing(description: "\(what) is not on the Watch. It shows: \(screen)")
+    }
+    /// Moves a list by about one row. A swipe can fling past rows: on a 40 mm Watch one swipe went from top to bottom.
+    @MainActor func nudge(_ target: XCUIApplication) {
+        let from = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+    /// A row below the screen does not exist until the list scrolls to it. Looks down row by row, then again from the top.
+    @MainActor func reach(_ element: XCUIElement) {
+        for _ in 0..<2 {
+            for _ in 0..<14 where !(element.exists && element.isHittable) { nudge(app) }
+            if element.exists && element.isHittable { return }
+            for _ in 0..<5 { app.swipeDown() }
+        }
+    }
+    @MainActor func showMaya() throws -> XCUIElement {
         let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
-        let end = Date().addingTimeInterval(25)
-        while !maya.waitForExistence(timeout: 4), Date() < end { app.swipeUp(velocity: .slow) }
-        for _ in 0..<3 where !(maya.exists && maya.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(maya.exists)
+        if !maya.waitForExistence(timeout: 10) || !maya.isHittable { reach(maya) }
+        try need(maya.exists, "Maya Chen")
         return maya
     }
     @MainActor func shown(_ text: String, wait: TimeInterval = 5) -> Bool {
@@ -75,7 +94,7 @@ final class WatchTests: XCTestCase {
         let words = "Unsure \(Int.random(in: 1000...9999))"
         _ = try await fixture("hush")
         addTeardownBlock { _ = try await self.fixture("speak") }
-        send(words)
+        try send(words)
         XCTAssertTrue(shown("It may already have been sent", wait: 40))
         capture("watch-unsure-1-thread")
         app.navigationBars.buttons.firstMatch.tap()
@@ -85,7 +104,7 @@ final class WatchTests: XCTestCase {
         app.terminate(); app.launch()
         XCTAssertTrue(shown("may already have been sent. To: Maya Chen", wait: 25))
         _ = try await fixture("speak")
-        send(words)
+        try send(words)
         XCTAssertTrue(shown("OpenChat has your message to Maya Chen, once", wait: 30))
         capture("watch-unsure-3-once")
         app.navigationBars.buttons.firstMatch.tap()
@@ -101,7 +120,7 @@ final class WatchTests: XCTestCase {
         let words = "Cleared \(Int.random(in: 1000...9999))"
         _ = try await fixture("hush")
         addTeardownBlock { _ = try await self.fixture("speak") }
-        send(words)
+        try send(words)
         XCTAssertTrue(shown("It may already have been sent", wait: 40))
         _ = try await fixture("speak")
         app.terminate(); app.launch()
@@ -109,8 +128,9 @@ final class WatchTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         pages("watch-clear-1")
         let clear = app.buttons["I checked. Clear this"]
-        for _ in 0..<5 where !(clear.exists && clear.isHittable) { app.swipeUp(velocity: .slow) }
+        reach(clear)
         capture("watch-clear-2-button")
+        try need(clear.exists, "The clear button")
         clear.tap()
         Thread.sleep(forTimeInterval: 2)
         capture("watch-clear-3-after")
@@ -121,7 +141,7 @@ final class WatchTests: XCTestCase {
     @MainActor func testReviewThenSendThroughThePairedPhone() throws {
         continueAfterFailure = false
         app.launch()
-        let maya = showMaya()
+        let maya = try showMaya()
         capture("watch-1-chats")
         maya.tap()
         XCTAssertTrue(app.staticTexts["I can do 12:30"].waitForExistence(timeout: 15))
@@ -176,24 +196,17 @@ final class WatchTests: XCTestCase {
         return nil
     }
 
-    /// Moves the list by about one row. A swipe can fling past rows in a long list.
-    @MainActor private func nudge() {
-        let from = shortcuts.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-        from.press(forDuration: 0.05, thenDragTo: shortcuts.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),
-                   withVelocity: .slow, thenHoldForDuration: 0.3)
-    }
-
     @MainActor func run(_ action: String) throws {
         continueAfterFailure = false
         app.launch()
-        _ = showMaya()
+        _ = try showMaya()
         shortcuts.terminate() // Its list keeps the last scroll position.
         shortcuts.launch()
         Thread.sleep(forTimeInterval: 2)
         for _ in 0..<4 { shortcuts.swipeDown() }
         for target in ["See All", action] {
             var element = find(target, wait: 2)
-            for _ in 0..<14 where element == nil { nudge(); element = find(target, wait: 1) }
+            for _ in 0..<14 where element == nil { nudge(shortcuts); element = find(target, wait: 1) }
             capture("watch-shortcuts-" + target.replacingOccurrences(of: " ", with: ""), shortcuts)
             try XCTUnwrap(element, target).tap()
             Thread.sleep(forTimeInterval: 1)
@@ -331,19 +344,19 @@ extension WatchTests {
     @MainActor func testBothSetsOfPhrasesAreOffered() throws {
         continueAfterFailure = false
         app.launch()
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS 'Maya Chen'")).firstMatch.waitForExistence(timeout: 25))
+        _ = try showMaya()
         Thread.sleep(forTimeInterval: 3)
         shortcuts.terminate(); shortcuts.launch()
         Thread.sleep(forTimeInterval: 2)
         var seen: Set<String> = []
         for _ in 0..<4 { shortcuts.swipeDown() }
         var all = find("See All", wait: 2)
-        for _ in 0..<14 where all == nil { nudge(); all = find("See All", wait: 1) }
+        for _ in 0..<14 where all == nil { nudge(shortcuts); all = find("See All", wait: 1) }
         try XCTUnwrap(all).tap()
         Thread.sleep(forTimeInterval: 1)
         for _ in 0..<14 {
             for label in shortcuts.buttons.allElementsBoundByIndex.map(\.label) where label.hasPrefix("Message ") { seen.insert(label) }
-            nudge()
+            nudge(shortcuts)
         }
         let list = XCTAttachment(string: seen.sorted().joined(separator: "\n")); list.name = "watch-phrases"; list.lifetime = .keepAlways; add(list)
         for person in ["Maya Chen", "Omar Haddad", "Alex Kim (alex@design.example)", "Alex Kim (alex@sales.example)"] {
