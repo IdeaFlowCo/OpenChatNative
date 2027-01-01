@@ -7,22 +7,26 @@ struct ChatView: View {
     @State private var messages: [Message] = []
     @State private var draft = ""
     @State private var isLoading = true
-    @State private var isSending = false
     @State private var errorMessage: String?
 
     private var title: String { conversation.displayTitle(currentUserID: session.currentUser?.id) }
+    private var words: String { draft.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isSending: Bool { session.outbox.wait != nil }
 
     var body: some View {
         VStack(spacing: 0) {
             messageTimeline
             Divider()
+            ForEach(session.outbox.about(conversation.id).filter { !$0.isSent }) { outcome($0) }
             composer
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { draft = session.outbox.drafts[conversation.id] ?? draft }
+        .onChange(of: draft) { session.outbox.drafts[conversation.id] = draft }
         .task { await start() }
         .onDisappear { session.leaveConversation(conversation.id) }
-        .alert("Couldn’t send message", isPresented: Binding(
+        .alert("Couldn’t load messages", isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
@@ -96,8 +100,8 @@ struct ChatView: View {
                 .background(Color.accentColor, in: Circle())
                 .foregroundStyle(.white)
             }
-            .disabled(isSending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .opacity(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+            .disabled(isSending || words.isEmpty)
+            .opacity(words.isEmpty ? 0.45 : 1)
             .accessibilityLabel("Send message")
         }
         .padding(.horizontal, 12)
@@ -105,9 +109,29 @@ struct ChatView: View {
         .background(.bar)
     }
 
+    /// The words stay here, with what is known about them, until they are in the timeline.
+    private func outcome(_ item: Outbox.Item) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.words).font(.subheadline).lineLimit(4)
+                Text(item.note).font(.caption).foregroundStyle(item.state == .sending ? Color.secondary : .orange)
+            }
+            Spacer(minLength: 0)
+            if item.state != .sending {
+                Button("Try again") { send(item.words) }.disabled(isSending)
+                Button("Remove", systemImage: "xmark", role: .destructive) { session.outbox.remove(item.id) }
+                    .labelStyle(.iconOnly)
+            }
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+    }
+
     private func start() async {
         do {
             messages = try await session.loadMessages(conversationID: conversation.id)
+            for message in messages { session.outbox.arrived(message.id, "Sent.") }
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -118,19 +142,18 @@ struct ChatView: View {
     }
 
     private func send() {
-        let content = draft
-        draft = ""
-        isSending = true
-        Task {
-            do {
-                let sent = try await session.sendMessage(content, conversationID: conversation.id)
-                appendIfNeeded(sent)
-            } catch {
-                draft = content
-                errorMessage = error.localizedDescription
-            }
-            isSending = false
-        }
+        if send(words) { draft = "" }
+    }
+
+    /// False if nothing was taken, and the words are still where they were.
+    @discardableResult
+    private func send(_ words: String) -> Bool {
+        guard !words.isEmpty, let me = session.currentUser?.id else { return false }
+        let chat = VoiceChat(person: conversation.voiceRecipient(me: me), label: title, distinction: nil, accountID: me)
+        return session.outbox.send(words, to: chat) { item in
+            appendIfNeeded(try await session.sendMessage(item.words, conversationID: item.chat.id, accountID: me, id: item.id))
+            return "Sent."
+        } != nil
     }
 
     private func appendIfNeeded(_ message: Message) {

@@ -60,16 +60,20 @@ struct VoiceMessenger: Sendable {
         do { return try await gateway.directory() } catch { throw await honest(error) }
     }
     func honest(_ error: Error) async -> Error {
-        guard let failure = error as? VoiceFailure, await memory.promiseAll() else { return error }
-        switch failure {
-        case .unconfirmed, .mayHaveArrived: return failure
-        default: break
+        guard let failure = error as? VoiceFailure else { return error }
+        switch (await memory.promiseAll(now: now()), failure) {
+        case (_, .unconfirmed), (_, .mayHaveArrived), (.settled, _): return failure
+        case (.waiting, _): return VoiceFailure.stillWaiting(failure.reason)
+        case (.doubtful, _): return VoiceFailure.mayHaveArrived(failure.reason)
         }
-        return VoiceFailure.mayHaveArrived(failure.reason)
     }
     /// For a yes that was never given.
     func cancelled() async -> String {
-        await memory.hasUnsettled() ? "Cancelled. An earlier message may already have been sent." : "Cancelled. This message was not sent."
+        switch await memory.standing(now: now()) {
+        case .settled: "Cancelled. This message was not sent."
+        case .waiting: "Cancelled. Your earlier hands-free message is still waiting for your iPhone."
+        case .doubtful: "Cancelled. An earlier message may already have been sent."
+        }
     }
 
     private func deliver(_ request: VoiceSend) async throws {

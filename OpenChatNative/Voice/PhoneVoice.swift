@@ -73,9 +73,15 @@ extension Conversation {
     func voiceRecipient(me: String) -> VoiceRecipient {
         let others = (participants ?? []).map(\.user).filter { $0.id != me }
         return VoiceRecipient(id: id, name: displayTitle(currentUserID: me),
-                              detail: others.count == 1 ? others[0].email : nil,
+                              detail: others.count == 1 ? others[0].email : Self.members(others),
                               isGroup: type == "group" || others.count > 1,
                               unread: unreadCount ?? 0, canPost: canPost ?? true)
+    }
+    /// Tells apart two groups with one name.
+    private static func members(_ others: [User]) -> String? {
+        let names = others.map(\.displayName).sorted()
+        guard !names.isEmpty else { return nil }
+        return "with " + names.prefix(3).joined(separator: ", ") + (names.count > 3 ? " and \(names.count - 3) more" : "")
     }
 }
 

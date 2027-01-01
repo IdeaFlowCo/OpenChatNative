@@ -33,6 +33,10 @@ final class WatchTests: XCTestCase {
     }
     @MainActor func send(_ words: String) throws {
         try showMaya().tap()
+        try compose(words).tap()
+    }
+    /// Writes the words in the open conversation and looks at them. Returns Send.
+    @MainActor func compose(_ words: String) throws -> XCUIElement {
         let field = app.textFields.firstMatch
         try need(field.waitForExistence(timeout: 15), "The message field")
         Thread.sleep(forTimeInterval: 2)
@@ -46,7 +50,7 @@ final class WatchTests: XCTestCase {
         if !send.waitForExistence(timeout: 5) { app.buttons["Review"].tap() }
         try need(send.waitForExistence(timeout: 5), "The Send button")
         for _ in 0..<4 where !send.isHittable { app.swipeUp(velocity: .slow) }
-        send.tap()
+        return send
     }
     struct Missing: Error, CustomStringConvertible { let description: String }
     /// Ends the test here with a picture and the screen tree. `continueAfterFailure` does not stop an async test.

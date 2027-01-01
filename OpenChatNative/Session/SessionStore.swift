@@ -12,11 +12,16 @@ final class SessionStore: ObservableObject {
     @Published private(set) var isLive = false
     @Published var errorMessage: String?
 
+    /// What the person sent from a chat, until it is in the timeline. Outlives the chat's screen.
+    let outbox = Outbox()
+    private var watching: AnyCancellable?
     private let baseClient = APIClient.production
     private var token: String?
     private var socket: ChatSocket?
     private var liveMessageHandler: ((Message) -> Void)?
     private var activeConversationID: String?
+
+    init() { watching = outbox.objectWillChange.sink { [weak self] in self?.objectWillChange.send() } }
 
     var api: APIClient? {
         token.map { baseClient.authenticated(with: $0) }
@@ -95,18 +100,23 @@ final class SessionStore: ObservableObject {
         }
     }
 
-    func sendMessage(_ content: String, conversationID: String) async throws -> Message {
-        let clean = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty else { throw SendError.empty }
-
-        // One id for both routes, so a lost socket acknowledgement cannot become a second message.
-        let id = UUID().uuidString.lowercased()
-        if let socket, socket.isConnected {
-            do { return try await socket.send(clean, conversationID: conversationID, id: id) }
-            catch { /* REST remains a deliberate offline/reconnect fallback. */ }
+    /// One id for both routes and for every later try, so a lost answer cannot become a second message.
+    func sendMessage(_ content: String, conversationID: String, accountID: String, id: String) async throws -> Message {
+        var tried = false
+        if let socket, socket.isConnected, currentUser?.id == accountID {
+            do { return try await socket.send(content, conversationID: conversationID, id: id) }
+            catch SocketError.notConnected { }
+            catch { tried = true } // REST remains a deliberate offline/reconnect fallback.
         }
-        guard let api else { throw APIError.notAuthenticated }
-        return try await api.sendMessage(clean, conversationID: conversationID, id: id)
+        do {
+            guard let api else { throw VoiceFailure.signedOut }
+            guard currentUser?.id == accountID else { throw VoiceFailure.accountChanged }
+            return try await api.sendMessage(content, conversationID: conversationID, id: id)
+        } catch {
+            let failure = PhoneVoiceGateway.sendFailure(error)
+            // The live connection may have delivered it, whatever went wrong after that.
+            throw tried && failure != .unconfirmed ? VoiceFailure.mayHaveArrived(failure.reason) : failure
+        }
     }
 
     private func authenticate(_ operation: () async throws -> AuthResponse) async {
@@ -134,6 +144,7 @@ final class SessionStore: ObservableObject {
         realtime.onMessage = { [weak self] message in
             guard let self else { return }
             self.updateConversation(with: message)
+            self.outbox.arrived(message.id, "Sent.")
             if message.conversationId == self.activeConversationID {
                 self.liveMessageHandler?(message)
             }
@@ -156,6 +167,7 @@ final class SessionStore: ObservableObject {
         activeConversationID = nil
         liveMessageHandler = nil
         isLive = false
+        outbox.clear()
         phase = .signedOut
     }
 
@@ -181,9 +193,4 @@ final class SessionStore: ObservableObject {
         conversations.remove(at: index)
         conversations.insert(updated, at: 0)
     }
-}
-
-enum SendError: LocalizedError {
-    case empty
-    var errorDescription: String? { "Write a message first." }
 }

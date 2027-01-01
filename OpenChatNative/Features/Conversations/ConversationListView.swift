@@ -88,10 +88,17 @@ private struct ConversationRow: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Text(conversation.previewText)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                if let item = session.outbox.about(conversation.id).last(where: { !$0.isSent }) {
+                    Text(item.state == .sending ? "Sending: \(item.words)" : item.isDoubt ? "Not confirmed: \(item.words)" : "Not sent: \(item.words)")
+                        .font(.subheadline)
+                        .foregroundStyle(item.state == .sending ? Color.secondary : .orange)
+                        .lineLimit(2)
+                } else {
+                    Text(conversation.previewText)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
         }
         .padding(.vertical, 6)

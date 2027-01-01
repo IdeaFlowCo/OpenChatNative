@@ -31,7 +31,7 @@ import Foundation
         var failure: String?
         repeat {
             if failure != nil { again = false }
-            do { directory = try await load(); failure = nil } catch { directory = nil; failure = error.localizedDescription }
+            do { directory = try await load(); failure = nil } catch { directory = nil; failure = VoiceFailure.loading(error) }
         } while directory == nil && again
         problem = failure
         loadedAt = directory == nil ? nil : now()

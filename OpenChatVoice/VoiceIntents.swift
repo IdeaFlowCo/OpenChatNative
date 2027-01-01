@@ -15,7 +15,7 @@ enum VoiceRuntime {
     /// Returns nil when there is no in-app review and the system should ask instead.
     @MainActor static func handOver(_ people: [VoiceRecipient], _ text: String, _ directory: VoiceDirectory) -> String? {
         guard let review else { return nil }
-        review(VoiceDraft(people: people, text: text, directory: directory))
+        review(VoiceDraft(people: people.map(directory.chat), text: text))
         return "Check the name and the words, then tap Send."
     }
     /// The Watch learned what happened to a queued message.

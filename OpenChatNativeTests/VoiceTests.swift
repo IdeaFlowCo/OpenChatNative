@@ -415,5 +415,19 @@ final class VoiceTests: XCTestCase {
         let recipient = try JSONDecoder().decode(Conversation.self, from: Data(json.utf8)).voiceRecipient(me: "me")
         XCTAssertEqual(recipient, VoiceRecipient(id: "c", name: "Maya Chen", detail: "m@example.com", unread: 2, canPost: false))
     }
+
+    /// Two groups can share a name. Their members tell them apart.
+    func testGroupsWithOneNameHaveDifferentDetails() throws {
+        func group(_ id: String, _ members: [String]) throws -> VoiceRecipient {
+            let people = ["Robin"] + members
+            let users = people.enumerated().map { #"{"user":{"id":"\#($0.offset == 0 ? "me" : id + String($0.offset))","name":"\#($0.element)"}}"# }.joined(separator: ",")
+            let json = #"{"id":"\#(id)","type":"group","title":"Lunch","participants":[\#(users)]}"#
+            return try JSONDecoder().decode(Conversation.self, from: Data(json.utf8)).voiceRecipient(me: "me")
+        }
+        let one = try group("g1", ["Omar", "Maya"]), two = try group("g2", ["Ann", "Bo", "Cy", "Di", "Ed"])
+        let directory = VoiceDirectory(accountID: "me", accountName: "", recipients: [one, two])
+        XCTAssertEqual(directory.label(one), "Lunch (with Maya, Omar)")
+        XCTAssertEqual(directory.label(two), "Lunch (with Ann, Bo, Cy and 2 more)")
+    }
     #endif
 }

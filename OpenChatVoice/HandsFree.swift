@@ -101,6 +101,21 @@ actor HandsFreeStore {
         let label: String
         let expiresAt: Date
         var outcome: ApprovalOutcome?
+        /// Digest of the account, the person and the words. Missing before 0.5.7.
+        var key: String?
+        /// The person has cleared this result.
+        var seen: Bool?
+        var approvedAt: Date { expiresAt - HandsFree.lifetime }
+        /// A refusal waits until it has been seen, however old it is.
+        var isUnseenRefusal: Bool { if case .notSent = outcome { seen != true } else { false } }
+    }
+    /// One message, as the Watch shows it.
+    struct Card: Identifiable, Equatable, Sendable {
+        let id: String
+        let at: Date
+        let text: String
+        /// A clear answer, which the person can put away. A doubt can only be cleared after a look in OpenChat.
+        let canClear: Bool
     }
     private let folder: URL
     init(folder: URL) { self.folder = folder }
@@ -124,8 +139,10 @@ actor HandsFreeStore {
     // MARK: Queue
 
     func add(_ approval: Approval) throws {
-        var all = try queue().filter { approval.approvedAt.timeIntervalSince($0.expiresAt) < 86_400 }
-        all.append(Waiting(id: approval.id, messageID: approval.messageID, tries: approval.tries, label: approval.label, expiresAt: approval.expiresAt))
+        var all = try queue().filter { approval.approvedAt.timeIntervalSince($0.expiresAt) < 86_400 || $0.isUnseenRefusal }
+        let key = VoiceMemory.key(approval.accountID, approval.conversationID, approval.text)
+        all.removeAll { $0.key == key && $0.isUnseenRefusal } // The same words again: the new answer replaces that refusal.
+        all.append(Waiting(id: approval.id, messageID: approval.messageID, tries: approval.tries, label: approval.label, expiresAt: approval.expiresAt, key: key))
         do { try write(all, to: queueFile, unlockedOnly: false) } catch { throw VoiceFailure.storage }
     }
     func drop(_ id: String) { try? write(queue().filter { $0.id != id }, to: queueFile, unlockedOnly: false) }
@@ -134,7 +151,7 @@ actor HandsFreeStore {
     func queue(_ yes: Approval, _ memory: VoiceMemory) async throws -> Approval {
         var approval = yes
         (approval.messageID, approval.tries) = try await memory.reserve(
-            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt)
+            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt, waitingUntil: yes.expiresAt)
         do { try add(approval) } catch {
             _ = await memory.giveUp(approval.messageID)
             throw VoiceFailure.storage
@@ -142,12 +159,15 @@ actor HandsFreeStore {
         return approval
     }
 
-    /// Takes the iPhone's answer. False if it is already known, or this Watch never asked.
+    /// Takes the iPhone's answer. False if it is already known, or this Watch never asked. “I can't tell” may still become “Sent”.
     @discardableResult
     func finish(_ result: ApprovalResult, _ memory: VoiceMemory) async -> Bool {
-        guard let waiting = try? queue().first(where: { $0.id == result.id }), waiting.outcome == nil else { return false }
+        func isNews(_ waiting: Waiting) -> Bool {
+            waiting.outcome == nil || (waiting.outcome == .unknown && (result.outcome == .sent || result.outcome == .once))
+        }
+        guard let waiting = try? queue().first(where: { $0.id == result.id }), isNews(waiting) else { return false }
         let outcome = await believe(result.outcome, about: waiting, memory)
-        guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == result.id }), all[index].outcome == nil else { return false }
+        guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == result.id }), isNews(all[index]) else { return false }
         all[index].outcome = outcome
         // Written first. If the app stops here, the message id stays unsettled, which can never make a second copy.
         do { try write(all, to: queueFile, unlockedOnly: false) } catch { return false }
@@ -159,17 +179,50 @@ actor HandsFreeStore {
     private func believe(_ outcome: ApprovalOutcome, about waiting: Waiting, _ memory: VoiceMemory) async -> ApprovalOutcome {
         guard let messageID = waiting.messageID, outcome != .sent, outcome != .once else { return outcome }
         do {
-            guard let tries = try await memory.tries(messageID) else { return .once } // Another try settled it.
-            return tries > 1 ? .unknown : outcome
+            guard let sends = try await memory.sends(messageID) else { return .once } // Another try settled it.
+            return sends > 1 ? .unknown : outcome
         } catch { return .unknown }
     }
 
+    /// What to show, newest first: everything on its way or in doubt, every refusal until it is cleared, and what was just sent.
+    func cards(now: Date, memory: VoiceMemory) async -> [Card] {
+        guard let all = try? queue() else { return [] }
+        var cards: [Card] = [], shown: Set<String> = []
+        for waiting in all.reversed() where shown.insert(waiting.messageID ?? waiting.id).inserted && waiting.seen != true {
+            func add(_ text: String, canClear: Bool) { cards.append(Card(id: waiting.id, at: waiting.approvedAt, text: text, canClear: canClear)) }
+            let age = now.timeIntervalSince(waiting.expiresAt)
+            guard waiting.isUnseenRefusal || age < 86_400 else { continue }
+            var outcome = waiting.outcome ?? .unknown
+            if outcome == .unknown { outcome = await believe(.unknown, about: waiting, memory) }
+            switch outcome {
+            case .notSent: add(outcome.spoken(waiting.label), canClear: true)
+            case .sent, .once: if waiting.id == all.last?.id || age < 600 { add(outcome.spoken(waiting.label), canClear: true) }
+            case .unknown where waiting.outcome != nil: add(outcome.spoken(waiting.label), canClear: false)
+            case .unknown:
+                // Tried another way too, so "it isn't sent yet" could be false.
+                let triedTwice = ((try? await memory.sends(waiting.messageID ?? waiting.id)) ?? 1) > 1
+                add(age < 0 && !triedTwice ? Self.queued(waiting.label) : Self.noAnswer(waiting.label), canClear: false)
+            }
+        }
+        return cards
+    }
+    /// The same, to be read aloud.
     func status(now: Date, memory: VoiceMemory) async -> String? {
-        guard let last = (try? queue())?.last, now.timeIntervalSince(last.expiresAt) < 86_400 else { return nil }
-        if let outcome = last.outcome, outcome != .unknown { return outcome.spoken(last.label) }
-        let known = await believe(.unknown, about: last, memory)
-        if known == .once || last.outcome != nil { return known.spoken(last.label) }
-        return now < last.expiresAt ? Self.queued(last.label) : Self.noAnswer(last.label)
+        let cards = await cards(now: now, memory: memory)
+        guard cards.count > 1 else { return cards.first?.text }
+        let said = cards.prefix(3).map { "\($0.at.formatted(date: .omitted, time: .shortened)): \($0.text)" }.joined(separator: " ")
+        return cards.count > 3 ? said + " There are \(cards.count - 3) more in the OpenChat app." : said
+    }
+    /// The person has read a clear answer.
+    func clear(_ id: String, _ memory: VoiceMemory) async {
+        guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == id }), let outcome = all[index].outcome, outcome != .unknown else {
+            // Settled by another try before the iPhone answered. Nothing is left to wait for.
+            if let waiting = try? queue().first(where: { $0.id == id }), await believe(.unknown, about: waiting, memory) == .once { drop(id) }
+            return
+        }
+        all[index].seen = true
+        do { try write(all, to: queueFile, unlockedOnly: false) } catch { return }
+        if outcome == .sent || outcome == .once { await memory.sawDelivered(all[index].messageID ?? id) }
     }
     private func onTheirWay(_ all: [Waiting], _ now: Date) -> [String] {
         all.filter { $0.outcome == nil && now < $0.expiresAt }.compactMap(\.messageID)
@@ -177,7 +230,7 @@ actor HandsFreeStore {
     /// The doubts to show. A yes still on its way is not one yet: `status` says it isn't sent. Unless it was also tried another way.
     func doubts(now: Date, _ memory: VoiceMemory) async -> [VoiceMemory.Attempt] {
         let live = onTheirWay((try? queue()) ?? [], now)
-        return await memory.unsettled().filter { ($0.tries ?? 1) > 1 || !live.contains($0.id) }
+        return await memory.unsettled().filter { $0.realTries > 1 || !live.contains($0.id) }
     }
     /// Clears what the person has checked, except words that a yes still on its way could send.
     func dismiss(_ ids: [String], now: Date, _ memory: VoiceMemory) async {

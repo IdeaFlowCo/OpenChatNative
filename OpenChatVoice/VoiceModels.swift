@@ -21,9 +21,18 @@ struct VoiceDirectory: Codable, Equatable, Sendable {
     let accountName: String
     let recipients: [VoiceRecipient]
 
-    /// Everyone whose spoken name is the same as this recipient's.
+    /// Everyone whose name is the same as this recipient's when said aloud, however it is spelled.
     func namesakes(of recipient: VoiceRecipient) -> [VoiceRecipient] {
-        recipients.filter { SpokenName.key($0.name) == SpokenName.key(recipient.name) }
+        recipients.filter { SpokenName.sound($0.name) == SpokenName.sound(recipient.name) }
+    }
+
+    /// What to add when the name alone does not say who this is. Nil if it does.
+    func distinction(_ recipient: VoiceRecipient) -> String? {
+        let others = namesakes(of: recipient).filter { $0.id != recipient.id }
+        guard !others.isEmpty else { return nil }
+        let ending = "chat ending \(recipient.id.suffix(4))"
+        guard let detail = recipient.detail else { return ending }
+        return others.contains { $0.detail == detail } ? "\(detail), \(ending)" : detail
     }
 
     /// Everyone this recipient's name could mean when said aloud, including a longer name that starts with it.
@@ -31,8 +40,7 @@ struct VoiceDirectory: Codable, Equatable, Sendable {
 
     /// The name as spoken and shown. Adds a distinguishing detail only when two people share a name.
     func label(_ recipient: VoiceRecipient) -> String {
-        guard namesakes(of: recipient).count > 1 else { return recipient.name }
-        return "\(recipient.name) (\(recipient.detail ?? "chat ending \(recipient.id.suffix(4))"))"
+        distinction(recipient).map { "\(recipient.name) (\($0))" } ?? recipient.name
     }
 
     /// All plausible matches. Never picks one: more than one result means ask.
@@ -42,13 +50,14 @@ struct VoiceDirectory: Codable, Equatable, Sendable {
         let key = query.joined(separator: " ")
         let labelled = recipients.filter { namesakes(of: $0).count > 1 && SpokenName.key(label($0)) == key }
         if !labelled.isEmpty { return labelled }
-        let whole = recipients.filter { SpokenName.key($0.name) == key }
+        let sound = SpokenName.sound(spoken)
+        let whole = recipients.filter { SpokenName.sound($0.name) == sound }
         // "Maya" may be one person's entire name and another's first name. That is still ambiguous.
         let partial = recipients.filter { recipient in
-            let words = SpokenName.tokens(recipient.name)
-            return query.allSatisfy(words.contains)
+            let words = SpokenName.tokens(recipient.name).map(SpokenName.sound)
+            return query.map(SpokenName.sound).allSatisfy(words.contains)
         }
-        if query.count == 1, !partial.isEmpty { return partial }
+        if query.count == 1, !partial.isEmpty { return recipients.filter { partial.contains($0) || whole.contains($0) } }
         if !whole.isEmpty { return whole }
         if !partial.isEmpty { return partial }
         guard key.count >= 3 else { return [] }
@@ -66,6 +75,28 @@ enum SpokenName {
             .filter { !$0.isEmpty }
     }
     static func key(_ value: String) -> String { tokens(value).joined(separator: " ") }
+
+    /// Names with the same value may be impossible to tell apart by ear. Rough on purpose: it keeps the consonants in
+    /// order and a mark for a vowel at the start. Too wide costs one more question. Too narrow could pick for the person.
+    static func sound(_ value: String) -> String { tokens(value).map(sound(ofWord:)).joined(separator: " ") }
+    private static func sound(ofWord word: String) -> String {
+        var text = word
+        for (silent, letter) in [("kn", "n"), ("gn", "n"), ("wr", "r"), ("wh", "w"), ("ps", "s")] where text.hasPrefix(silent) {
+            text = letter + text.dropFirst(2)
+        }
+        for (pair, letter) in [("chr", "kr"), ("sch", "s"), ("tch", "c"), ("ph", "f"), ("sh", "s"), ("zh", "s"), ("th", "t"),
+                               ("dg", "j"), ("gh", ""), ("ck", "k"), ("ce", "se"), ("ci", "si"), ("cy", "sy"),
+                               ("ge", "je"), ("gi", "ji"), ("gy", "jy"), ("ch", "\u{1}"), ("c", "k"), ("q", "k"), ("x", "ks"), ("z", "s"), ("v", "f")] {
+            text = text.replacingOccurrences(of: pair, with: letter)
+        }
+        var result = ""
+        for (index, letter) in text.enumerated() {
+            if "aeiouy".contains(letter), !(letter == "y" && index == 0) { if index == 0 { result = "a" }; continue }
+            if "hw".contains(letter), index > 0 { continue }
+            if letter != result.last { result.append(letter) }
+        }
+        return result.isEmpty ? word : result
+    }
 }
 
 struct VoiceMessage: Codable, Hashable, Identifiable, Sendable {
@@ -109,6 +140,8 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
     case unconfirmed
     /// This try did not go through, and an earlier one may have. Holds why, without claiming anything about the earlier one.
     case mayHaveArrived(String)
+    /// This try did not go through. A hands-free message is with the iPhone, which has not answered yet.
+    case stillWaiting(String)
 
     var spoken: String {
         switch self {
@@ -125,12 +158,18 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
         case .tooManyUnsettled: "\(reason) This request was not sent. Check OpenChat, then clear them in the app."
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. This request was not sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
         case .unconfirmed: "I couldn't confirm that it arrived. It may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
+        case let .stillWaiting(reason): "\(reason) Your hands-free message is still waiting for your iPhone."
         case let .mayHaveArrived(reason): "\(reason) This try did not go through, but your earlier message may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
         }
     }
 }
 
 extension VoiceFailure {
+    /// For a list or messages that could not be loaded. Says nothing about sending, because a “Sent” may be on the same screen.
+    static func loading(_ error: Error) -> String {
+        guard let failure = error as? VoiceFailure else { return error.localizedDescription }
+        return failure.reason == phoneLocked.reason ? phoneLocked.spoken : failure.reason
+    }
     /// Why it failed, without saying whether anything was sent.
     var reason: String {
         switch self {
@@ -147,7 +186,7 @@ extension VoiceFailure {
         case .tooManyUnsettled: "Too many earlier messages are still unconfirmed."
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet."
         case .unconfirmed: "I couldn't confirm that it arrived."
-        case let .mayHaveArrived(reason): reason
+        case let .mayHaveArrived(reason), let .stillWaiting(reason): reason
         }
     }
 }
@@ -174,7 +213,6 @@ extension VoiceGateway {
 /// Words waiting for a yes. Several people means the name was ambiguous and must be chosen first.
 struct VoiceDraft: Identifiable {
     let id = UUID()
-    let people: [VoiceRecipient]
+    let people: [VoiceChat]
     let text: String
-    let directory: VoiceDirectory
 }

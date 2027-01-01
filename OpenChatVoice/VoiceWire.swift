@@ -52,5 +52,5 @@ enum BuildInfo {
     static var built: String { value("OCBuildTimeUTC") }
     static var source: String { value("OCSourceRevision") }
     static var channel: String { value("OCChannel") }
-    static let latestChange = "The Watch list loads before any question, and comes back by itself"
+    static let latestChange = "Every message you confirm shows its own result, and no words are lost"
 }

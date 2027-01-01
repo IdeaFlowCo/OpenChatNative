@@ -12,8 +12,13 @@ Every phrase needs the app name, and a phrase cannot carry free text, so Siri as
 
 ## Rules
 
-- A name that fits several people is always asked about. The email address tells them apart.
+- A name that fits several people is always asked about. The email address tells them apart. Groups with one name are told apart by their members.
+- Names that may sound the same, such as Ann Lee and Anne Lee, count as one name, so the app asks and says the detail. The comparison is rough on purpose (consonants in order, English spelling): it asks too often rather than too rarely. It knows nothing about how Siri really hears a name.
+- Every confirmed message has its own line with its words and its own outcome. A refusal or a doubt stays until the message is sent, or the person removes it. A “Sent” line goes when the next message starts.
+- The Watch's Send buttons and the iPhone's chat screen send one message at a time. Meanwhile Send is off and says why, and newer words stay in the field. These lines are in memory only, because the words are never written to disk: if the system stops the app, a refused message's words are gone. A doubt is still shown after that, without its words.
+- A conversation that is open on the Watch keeps the name, email and account it was opened with, so losing the people list changes nobody. The iPhone still checks the account.
 - Each confirmed send reserves one message id before it leaves. If the answer is lost, the app looks for that id before one resend with the same id. If it still cannot tell, it says the message may already have been sent.
+- The people list can fail while a hands-free yes is on its way. That is no doubt: the app says the message still waits for the iPhone, and a clear answer settles it.
 - After an unknown outcome the id is kept, with no age limit, through restarts and account switches, until OpenChat shows the message, accepts that id, or the person taps **I checked. Clear this** (on the Watch's main screen, or under Siri and Watch on the iPhone). A later failure (locked, offline, unreachable, signed out, refused) settles nothing, and says that an earlier message may already have been sent.
 - A failure speaks only for its own request (“This request was not sent”), because a device cannot know what another one tried.
 - Only one try runs at a time for the same words to the same person. A second one waits and gets the same result. A success clears the id only if nothing later was tried or promised.
@@ -34,7 +39,7 @@ The app loads the people once each time it comes to the front without them, and 
 
 ## Hands-free sending from the Watch (test, off by default)
 
-Say “Send hands free with OpenChat” or “Message Maya Chen hands free with OpenChat”. Siri asks who and what, repeats both, and waits for a yes, without opening the app. The Watch then queues the approval for the iPhone and says “Queued on your iPhone… It isn't sent yet.” Ask “Did my OpenChat message send?” for the answer. The iPhone also posts a notification, if it is allowed to.
+Say “Send hands free with OpenChat” or “Message Maya Chen hands free with OpenChat”. Siri asks who and what, repeats both, and waits for a yes, without opening the app. The Watch then queues the approval for the iPhone and says “Queued on your iPhone… It isn't sent yet.” Ask “Did my OpenChat message send?” for the answer. It names every refusal that has not been cleared, not only the last message. The iPhone also posts a notification, if it is allowed to.
 
 Turn it on in the iPhone app under **Siri and Watch → Hands-free (test)**, then allow people one by one. Groups are not offered.
 

@@ -4,11 +4,11 @@ set -eu
 cd "$(dirname "$0")/.."
 root="$PWD"; work="$root/.build/core-tests"
 mkdir -p "$work/Sources/OpenChatNative" "$work/Tests/CoreTests"
-for file in HandsFree PeopleList VoiceMemory VoiceMessenger VoiceModels VoiceWire; do
+for file in HandsFree Outbox PeopleList VoiceMemory VoiceMessenger VoiceModels VoiceWire; do
   ln -sf "$root/OpenChatVoice/$file.swift" "$work/Sources/OpenChatNative/"
 done
 ln -sf "$root/OpenChatNative/Voice/ApprovalDesk.swift" "$work/Sources/OpenChatNative/"
-for file in VoiceTests HandsFreeTests OneCopyTests PeopleListTests; do
+for file in VoiceTests HandsFreeTests OneCopyTests PeopleListTests OutboxTests TruthTests; do
   ln -sf "$root/OpenChatNativeTests/$file.swift" "$work/Tests/CoreTests/"
 done
 cat > "$work/Package.swift" <<'P'
