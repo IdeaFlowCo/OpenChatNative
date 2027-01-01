@@ -94,6 +94,10 @@ extension WatchTests {
         send.tap()
         try need(shown("Not sent. OpenChat didn't accept that", wait: 20), "The refusal")
         capture("watch-refusal-1")
+        let seen = [first, "Not sent. OpenChat didn't accept that"].allSatisfy { text in
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).allElementsBoundByIndex.contains { $0.isHittable && $0.frame.minY > 30 }
+        }
+        XCTAssertTrue(seen, "The words and the reason must be on the screen without scrolling")
         try compose(second).tap()
         try need(shown("Sent to Maya Chen", wait: 20), "The second result")
         capture("watch-refusal-2")

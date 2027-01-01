@@ -139,7 +139,7 @@ struct ChatsView: View {
                         NavigationLink(value: directory.chat(person)) {
                             HStack {
                                 VStack(alignment: .leading) {
-                                    Text(person.name).font(.headline).lineLimit(1)
+                                    Text(person.name).font(.headline).lineLimit(2)
                                     if let detail = directory.distinction(person) {
                                         Text(detail).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                                     }
@@ -323,8 +323,8 @@ struct ThreadView: View {
                     if person.unread > 0 { Button("Mark read") { Task { await markRead() } }.disabled(busy) }
                 }
             }
-            .onChange(of: messages) { proxy.scrollTo("compose", anchor: .bottom) }
-            .onChange(of: outcomes) { if !outcomes.isEmpty { proxy.scrollTo("compose", anchor: .bottom) } }
+            .onChange(of: messages) { show(proxy) }
+            .onChange(of: outcomes) { if !outcomes.isEmpty { show(proxy) } }
         }
         .privacySensitive()
         .navigationTitle(chat.label)
@@ -344,6 +344,12 @@ struct ThreadView: View {
     }
 
     private struct Review: Identifiable { let text: String; var id: String { text } }
+
+    /// A failure starts with the words and the reason, so show its top. Otherwise show the field.
+    private func show(_ proxy: ScrollViewProxy) {
+        if let last = outcomes.last, case .failed = last.state { proxy.scrollTo(last.id, anchor: .top) }
+        else { proxy.scrollTo("compose", anchor: .bottom) }
+    }
 
     private func look() {
         guard let words = VoiceSend.clean(draft) else { return }
