@@ -203,8 +203,13 @@ final class HandsFreeSetupTests: XCTestCase {
         shot("handsfree-phone-2-allowed")
     }
 
-    /// Needs an iPhone that was never asked. Refusing keeps hands-free on, and the app says that no notice will come.
-    @MainActor func testRefusingNotificationsKeepsHandsFreeAndSaysSo() throws {
+    /// Needs an iPhone that was never asked, and a Watch where OpenChat was never opened.
+    @MainActor func testRefusingNotificationsKeepsHandsFreeAndSaysSo() throws { try turnOnWithoutNotices(asked: true) }
+    /// Run after "Don't Allow" on the paired Watch. The system shares that answer, so this iPhone never asks.
+    @MainActor func testRefusalOnTheWatchIsShownOnTheIPhone() throws { try turnOnWithoutNotices(asked: false) }
+
+    /// Hands-free stays on, and the app says that no notice will come.
+    @MainActor private func turnOnWithoutNotices(asked: Bool) throws {
         continueAfterFailure = false
         let app = XCUIApplication(), springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         app.launchArguments = ["--fixture-url", ProcessInfo.processInfo.environment["FIXTURE_URL"] ?? "http://localhost:8743"]
@@ -226,12 +231,11 @@ final class HandsFreeSetupTests: XCTestCase {
         XCTAssertEqual(master.value as? String, "0")
         flip()
         let no = springboard.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")).firstMatch
-        XCTAssertTrue(no.waitForExistence(timeout: 10), "The system's question (is this iPhone fresh?)")
-        shot("phone-refuse-1-question")
-        no.tap()
+        XCTAssertEqual(no.waitForExistence(timeout: 10), asked, "The system's question")
+        if asked { shot("phone-refuse-1-question"); no.tap() }
         let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'may not show notifications on this iPhone'")).firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 10))
-        shot("phone-refuse-2-says-so")
+        shot(asked ? "phone-refuse-2-says-so" : "phone-refused-on-watch")
         XCTAssertEqual(master.value as? String, "1", "Hands-free stays on")
         XCTAssertTrue(app.buttons["Open Notification Settings"].exists)
     }

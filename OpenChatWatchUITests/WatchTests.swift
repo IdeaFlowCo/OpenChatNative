@@ -406,6 +406,7 @@ extension WatchTests {
     /// The first try fails. Coming back to the app must try again, without Refresh, and an old list must say that it is old.
     @MainActor func testPeopleComeBackWhenTheAppBecomesActive() async throws {
         let maya = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Maya Chen'")).firstMatch
+        let old = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'List from'")).firstMatch
         func lists() async throws -> Int {
             let state = try JSONSerialization.jsonObject(with: await fixture("state", "GET")) as! [String: Any]
             return (state["log"] as! [String]).filter { $0.hasPrefix("GET /api/chat/conversations") && !$0.contains("messages") }.count
@@ -433,14 +434,14 @@ extension WatchTests {
         let back = maya.waitForExistence(timeout: 25)
         capture("watch-back-2-returned")
         try need(back, "Maya Chen after coming back")
-        XCTAssertFalse(shown("List from", wait: 1))
+        XCTAssertFalse(old.exists)
 
         try await leaveAndReturn(after: 65)
-        let old = shown("List from", wait: 10)
+        let marked = old.waitForExistence(timeout: 10)
         capture("watch-back-3-old-list")
-        XCTAssertTrue(old, "A list from before must not look new")
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'List from'")).firstMatch.tap()
-        let gone = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'List from'")).firstMatch.waitForNonExistence(timeout: 20)
+        try need(marked, "The age of a list from before")
+        old.tap()
+        let gone = old.waitForNonExistence(timeout: 20)
         capture("watch-back-4-refreshed")
         XCTAssertTrue(gone)
         XCTAssertTrue(maya.exists)
