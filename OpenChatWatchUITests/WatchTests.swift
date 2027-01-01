@@ -314,10 +314,15 @@ extension WatchTests {
 
     @MainActor func testHandsFreeSharedNameThenNoQueuesNothing() throws {
         try startHandsFree("alex@design.example", "Not this one", "watch-handsfree-no")
-        let cancel = windows.lazy.compactMap { window in
-            ["Cancel", "Don’t Send", "Don't Send", "Close"].lazy.map { window.buttons[$0] }.first { $0.exists && $0.isHittable }
-        }.first
-        try XCTUnwrap(cancel).tap()
+        func cancel() -> XCUIElement? {
+            windows.lazy.compactMap { window in
+                ["Cancel", "Don’t Send", "Don't Send"].lazy.map { window.buttons[$0] }.first { $0.exists && $0.isHittable }
+            }.first
+        }
+        // With large text, Cancel is below the edge of the screen.
+        for _ in 0..<6 where cancel() == nil { nudge(shortcuts) }
+        snapshot("watch-handsfree-no-3-cancel")
+        try XCTUnwrap(cancel()).tap()
         Thread.sleep(forTimeInterval: 2)
         snapshot("watch-handsfree-no-4-after")
         XCTAssertFalse(status().contains("Queued on your iPhone for Alex Kim"))
@@ -338,6 +343,23 @@ extension WatchTests {
         snapshot("watch-handsfree-status")
         XCTAssertFalse(answer.label.contains("Sent to"))
         XCTAssertNotEqual(app.state, .runningForeground)
+    }
+
+    /// Not a check of the app. On a Watch that was never asked, the question about notifications covers the app, and the
+    /// link to the iPhone is down for as long as it stays. This answers "Don't Allow", so that the other tests can run.
+    @MainActor func testSetupAnswersTheNotificationQuestion() throws {
+        app.launch()
+        let no = NSPredicate(format: "label BEGINSWITH 'Don' AND label ENDSWITH 'Allow'")
+        func question() -> XCUIElement? {
+            windows.lazy.map { $0.buttons.matching(no).firstMatch }.first { $0.exists && $0.isHittable }
+        }
+        for _ in 0..<20 where question() == nil { Thread.sleep(forTimeInterval: 0.5) }
+        snapshot("watch-setup-1-question")
+        guard let answer = question() else { return }
+        answer.tap()
+        Thread.sleep(forTimeInterval: 3)
+        snapshot("watch-setup-2-answered")
+        XCTAssertNil(question())
     }
 
     /// Turning hands-free on must not take away the ordinary phrases, or offer someone who is not allowed.
