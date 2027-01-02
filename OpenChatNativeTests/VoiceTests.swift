@@ -203,17 +203,17 @@ final class VoiceTests: XCTestCase {
         XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("surprise"))
     }
 
-    /// An id with an unknown outcome has no time limit. Ten minutes or ten days later, the same words are still that message.
-    func testAnUnsettledIDNeverExpires() async throws {
+    /// Ten minutes or six days after an unknown outcome, the same words are still that message. The doubt itself has no time limit.
+    func testAnUnsettledIDLastsForDays() async throws {
         let gateway = FakeGateway(directory([maya])), start = Date()
         await gateway.set(faults: [.afterStoring, .afterStoring], readsFail: true)
         _ = try? await messenger(gateway, now: start).sendConfirmed("ok", to: maya, accountID: "me")
         await gateway.set(faults: [])
-        for later in [601, 864_000] as [TimeInterval] {
+        for later in [601, 518_400] as [TimeInterval] {
             let unsettled = await VoiceMemory(url: file).isUnsettled(accountID: "me", conversationID: "c1", text: "ok")
             XCTAssertTrue(unsettled, "\(later)")
         }
-        let delivery = try await messenger(gateway, now: start + 864_000).sendConfirmed("ok", to: maya, accountID: "me")
+        let delivery = try await messenger(gateway, now: start + 518_400).sendConfirmed("ok", to: maya, accountID: "me")
         let stored = await gateway.stored
         XCTAssertEqual(delivery, .once)
         XCTAssertEqual(stored.count, 1)
@@ -265,7 +265,8 @@ final class VoiceTests: XCTestCase {
         _ = try? await voice.sendConfirmed("ok", to: maya, accountID: "me")
         await gateway.set(directoryFails: .phoneLocked)
         do { _ = try await voice.directory(); XCTFail() } catch {
-            XCTAssertEqual(error as? VoiceFailure, .mayHaveArrived("Your iPhone is locked."))
+            XCTAssertTrue(error.localizedDescription.contains("may already have been sent"), error.localizedDescription)
+            XCTAssertTrue(error.localizedDescription.contains("Your iPhone is locked."), error.localizedDescription)
         }
         let cancelled = await voice.cancelled()
         XCTAssertFalse(cancelled.contains("Nothing was sent"))

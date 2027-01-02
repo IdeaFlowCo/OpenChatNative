@@ -10,6 +10,45 @@ final class TypingTests: XCTestCase {
         add(shot)
     }
 
+    /// OpenChat refuses a message, and then the system stops the app. The words must be there, and go only after another tap.
+    @MainActor func testConfirmedWordsSurviveAStop() async throws {
+        guard let url = ProcessInfo.processInfo.environment["FIXTURE_URL"] else { throw XCTSkip("Set FIXTURE_URL") }
+        continueAfterFailure = false
+        func copies(_ words: String) async throws -> Int {
+            let (data, _) = try await URLSession.shared.data(from: URL(string: url + "/fixture/state")!)
+            let state = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+            return (state["messages"] as! [[String: Any]]).filter { $0["content"] as? String == words }.count
+        }
+        let words = "Kept \(Int.random(in: 1000...9999))"
+        app.launchArguments = ["--fixture-url", url]
+        app.launch()
+        app.staticTexts["Maya Chen"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["I can do 12:30"].waitForExistence(timeout: 15))
+        let field = app.textFields.firstMatch
+        field.tap(); field.typeText(words)
+        var request = URLRequest(url: URL(string: url + "/fixture/refuse")!)
+        request.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: request)
+        app.buttons["Send message"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Not sent.'")).firstMatch.waitForExistence(timeout: 15))
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.staticTexts["Not sent: " + words].waitForExistence(timeout: 15))
+        capture("phone-stop-1-list")
+        app.staticTexts["Maya Chen"].firstMatch.tap()
+        let again = app.buttons["Try again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts[words].exists)
+        try await Task.sleep(for: .seconds(8))
+        capture("phone-stop-2-chat")
+        let early = try await copies(words)
+        XCTAssertEqual(early, 0, "Never again without a tap")
+        again.tap()
+        XCTAssertTrue(again.waitForNonExistence(timeout: 15))
+        let count = try await copies(words)
+        XCTAssertEqual(count, 1)
+        capture("phone-stop-3-sent")
+    }
+
     @MainActor func testNewerWordsStayAndALostAnswerMakesOneCopy() async throws {
         guard let url = ProcessInfo.processInfo.environment["FIXTURE_URL"] else { throw XCTSkip("Set FIXTURE_URL") }
         continueAfterFailure = false

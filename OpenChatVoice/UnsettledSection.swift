@@ -8,15 +8,14 @@ struct UnsettledSection: View {
     let dismiss: ([String]) async -> Void
 
     private var names: String {
-        let known = attempts.compactMap { attempt in directory?.recipients.first { $0.id == attempt.conversationID } }
-        let labels = Set(known.compactMap { directory?.label($0) }).sorted()
+        let labels = VoiceMemory.Attempt.names(attempts, directory)
         return labels.isEmpty ? "" : " To: " + labels.formatted(.list(type: .and)) + "."
     }
     var body: some View {
         if !attempts.isEmpty {
             Section {
                 Text((attempts.count == 1 ? "1 message may already have been sent." : "\(attempts.count) messages may already have been sent.")
-                    + names + " Check OpenChat. After you clear this, the same words count as a new message.").font(.footnote)
+                    + names + " Check OpenChat. After you clear this, or after 7 days, the same words count as a new message.").font(.footnote)
                 Button("I checked. Clear this") {
                     let shown = attempts.map(\.id)
                     Task { await dismiss(shown) }

@@ -1,7 +1,7 @@
 import XCTest
 
 /// Every confirmed message ends in a visible state that is true for that message, and no words are lost.
-/// Each of these fails on 0.5.6 (10d392e), with the same test server.
+/// Most of these fail on 0.5.6 (10d392e), with the same test server.
 extension WatchTests {
     @MainActor private func arrives(_ words: String, within seconds: Int = 40) async throws -> Bool {
         for _ in 0..<seconds { if try await copies(words) == 1 { return true }; try await Task.sleep(for: .seconds(1)) }
@@ -102,7 +102,9 @@ extension WatchTests {
         try need(shown("Sent to Maya Chen", wait: 20), "The second result")
         capture("watch-refusal-2")
         XCTAssertTrue(shown(first, wait: 2) && shown("Not sent. OpenChat didn't accept that", wait: 2), "A later message hid the refusal")
-        app.navigationBars.buttons.firstMatch.tap()
+        back()
+        capture("watch-refusal-3-news")
+        openResults()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS 'Not sent'", first)).firstMatch
         try need(row.waitForExistence(timeout: 10), "The refusal in the list")
         capture("watch-refusal-3-list")
@@ -118,6 +120,40 @@ extension WatchTests {
         capture("watch-refusal-4-sent")
         XCTAssertTrue(arrived)
         XCTAssertFalse(row.exists)
+    }
+
+    /// A refused message, and then the system stops the app. The words must be there, and go only after another yes.
+    @MainActor func testConfirmedWordsSurviveAStop() async throws {
+        let words = words("Kept")
+        app.launch()
+        try showMaya().tap()
+        let send = try compose(words)
+        _ = try await fixture("refuse")
+        send.tap()
+        try need(shown("Not sent. OpenChat didn't accept that", wait: 20), "The refusal")
+        app.terminate(); app.launch()
+        _ = try showMaya()
+        capture("watch-stop-1-list")
+        openResults()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS 'Not sent'", words)).firstMatch
+        try need(row.waitForExistence(timeout: 10), "The words after a restart")
+        capture("watch-stop-2-results")
+        try await Task.sleep(for: .seconds(10))
+        let early = try await copies(words)
+        XCTAssertEqual(early, 0, "Never again without a yes")
+        row.tap()
+        let again = app.buttons["Send"]
+        try need(again.waitForExistence(timeout: 10), "The Send button")
+        for _ in 0..<4 where !again.isHittable { app.swipeUp(velocity: .slow) }
+        again.tap()
+        let arrived = try await arrives(words, within: 20)
+        XCTAssertTrue(arrived)
+        try await Task.sleep(for: .seconds(2))
+        capture("watch-stop-3-sent")
+        app.terminate(); app.launch()
+        _ = try showMaya()
+        capture("watch-stop-4-nothing-left")
+        XCTAssertFalse(news.label.contains("Not sent"), news.label)
     }
 
     /// Two groups with one name, and two names that sound the same.

@@ -4,22 +4,43 @@ struct ConversationListView: View {
     @EnvironmentObject private var session: SessionStore
     @State private var path: [Conversation] = []
     @State private var showsVoice = false
+    /// Unsent messages whose conversation is not in the list, so that no row below can show them.
+    private var lost: [Outbox.Item] {
+        session.outbox.items.filter { item in !item.isSent && !session.conversations.contains { $0.id == item.chat.id } }
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if session.conversationsLoading && session.conversations.isEmpty {
                     ProgressView("Loading conversations…")
-                } else if session.conversations.isEmpty {
+                } else if session.conversations.isEmpty, session.listProblem == nil, lost.isEmpty {
                     ContentUnavailableView(
                         "No conversations",
                         systemImage: "bubble.left.and.bubble.right",
                         description: Text("Start one in OpenChat on the web, then it will appear here.")
                     )
                 } else {
-                    List(session.conversations) { conversation in
-                        NavigationLink(value: conversation) {
-                            ConversationRow(conversation: conversation)
+                    List {
+                        if let problem = session.listProblem {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Your chats can’t be loaded.").font(.headline)
+                                Text(problem).font(.subheadline).foregroundStyle(.secondary)
+                                Button("Try again") { Task { try? await session.refreshConversations() } }
+                            }
+                        }
+                        ForEach(lost) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("To \(item.chat.label)").font(.caption).foregroundStyle(.secondary)
+                                Text(item.words).font(.subheadline)
+                                Text(item.note).font(.caption).foregroundStyle(item.state == .sending ? Color.secondary : .orange)
+                            }
+                            .swipeActions { Button("Remove", role: .destructive) { session.outbox.remove(item.id) } }
+                        }
+                        ForEach(session.conversations) { conversation in
+                            NavigationLink(value: conversation) {
+                                ConversationRow(conversation: conversation)
+                            }
                         }
                     }
                     .listStyle(.plain)

@@ -130,7 +130,8 @@ final class PhoneWatchRelay: NSObject, WCSessionDelegate {
         }
     }
     @MainActor private func report(_ result: ApprovalResult) async {
-        if !result.isRepeat { await HandsFreeSettings.notify(result) }
+        var result = result
+        if !result.isRepeat { result.wasShown = await HandsFreeSettings.notify(result) }
         if WCSession.default.activationState == .activated, let data = try? JSONEncoder().encode(result) {
             WCSession.default.transferUserInfo([HandsFree.resultField: data])
         }

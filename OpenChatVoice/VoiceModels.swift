@@ -142,6 +142,8 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
     case mayHaveArrived(String)
     /// This try did not go through. A hands-free message is with the iPhone, which has not answered yet.
     case stillWaiting(String)
+    /// This request was not sent. Some earlier message, not named, may have been.
+    case earlierInDoubt(String)
 
     var spoken: String {
         switch self {
@@ -159,6 +161,7 @@ enum VoiceFailure: Error, Codable, Equatable, Sendable {
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet. This request was not sent. Set it up in OpenChat on your iPhone, under Siri and Watch."
         case .unconfirmed: "I couldn't confirm that it arrived. It may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
         case let .stillWaiting(reason): "\(reason) Your hands-free message is still waiting for your iPhone."
+        case let .earlierInDoubt(reason): "\(reason) This request was not sent. An earlier message may already have been sent. Check OpenChat before you send that one again."
         case let .mayHaveArrived(reason): "\(reason) This try did not go through, but your earlier message may already have been sent. If you say the same words again on this device, OpenChat will keep only one copy."
         }
     }
@@ -186,7 +189,7 @@ extension VoiceFailure {
         case .tooManyUnsettled: "Too many earlier messages are still unconfirmed."
         case .handsFreeOff: "Hands-free sending is off, or nobody is allowed yet."
         case .unconfirmed: "I couldn't confirm that it arrived."
-        case let .mayHaveArrived(reason), let .stillWaiting(reason): reason
+        case let .mayHaveArrived(reason), let .stillWaiting(reason), let .earlierInDoubt(reason): reason
         }
     }
 }

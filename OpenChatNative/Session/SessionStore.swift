@@ -13,7 +13,9 @@ final class SessionStore: ObservableObject {
     @Published var errorMessage: String?
 
     /// What the person sent from a chat, until it is in the timeline. Outlives the chat's screen.
-    let outbox = Outbox()
+    let outbox = Outbox(file: Outbox.standardFile)
+    /// Why the conversations could not be loaded at launch. Still signed in.
+    @Published private(set) var listProblem: String?
     private var watching: AnyCancellable?
     private let baseClient = APIClient.production
     private var token: String?
@@ -29,13 +31,18 @@ final class SessionStore: ObservableObject {
 
     func restore() async {
         guard phase == .restoring else { return }
+        outbox.restore()
         do {
             guard let stored = try KeychainStore.load() else {
-                phase = .signedOut
+                reset()
                 return
             }
+            outbox.keepOnly(accountID: stored.user.id)
             apply(stored)
-            try await refreshConversations()
+            // Only OpenChat can end a session. Opening the app offline must not sign out, which would erase unsent words.
+            do { try await refreshConversations() } catch let APIError.http(status, message) where status == 401 {
+                throw APIError.http(status: status, message: message)
+            } catch { listProblem = error.localizedDescription }
         } catch {
             try? KeychainStore.clear()
             reset()
@@ -74,6 +81,7 @@ final class SessionStore: ObservableObject {
         conversationsLoading = true
         defer { conversationsLoading = false }
         conversations = try await api.conversations().sorted { $0.sortDate > $1.sortDate }
+        listProblem = nil
     }
 
     func loadMessages(conversationID: String) async throws -> [Message] {
@@ -164,6 +172,7 @@ final class SessionStore: ObservableObject {
         token = nil
         currentUser = nil
         conversations = []
+        listProblem = nil
         activeConversationID = nil
         liveMessageHandler = nil
         isLive = false

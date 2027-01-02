@@ -4,11 +4,12 @@ import Foundation
 /// Which sends are unsettled. Survives a relaunch. Holds a digest of the words, never the words.
 ///
 /// An id is reserved before anything leaves the device. It is given up only when its one and only attempt
-/// certainly never arrived. After any attempt with an unknown outcome the id stays, with no time limit, until
-/// OpenChat shows the message or accepts the id, or the person clears it. Until then the same words to the same person mean the same message.
+/// certainly never arrived. After any attempt with an unknown outcome the id stays, and is shown, until
+/// OpenChat shows the message or accepts the id, or the person clears it. For seven days the same words to the same person
+/// mean the same message. After that they are a new one, though the doubt itself is still shown.
 actor VoiceMemory {
     struct Attempt: Codable, Equatable {
-        let id: String; let key: String; let at: Date
+        let id: String; var key: String; let at: Date
         /// Real tries, and promises that repeating the words is safe. An answer to an older number never clears the id.
         /// Missing in files written before 0.5.0.
         var tries: Int?
@@ -17,13 +18,17 @@ actor VoiceMemory {
         var sends: Int?
         /// A hands-free yes that the iPhone may still act on until then.
         var waitingUntil: Date?
-        /// OpenChat has it. The id stays only to keep a promise, and is not a doubt.
+        /// OpenChat has it. The id stays for an hour, only to keep a promise, and is not a doubt. Its hands-free card says so.
         var delivered: Bool?
+        /// The last try or promise. Missing before 0.5.8.
+        var lastAt: Date?
 
         var realTries: Int { sends ?? tries ?? 1 }
         var hasArrived: Bool { delivered ?? false }
         /// Handed to the iPhone once and not answered yet. Not sent, as far as this device knows, and no doubt.
         func isWaiting(_ now: Date) -> Bool { realTries == 1 && (waitingUntil ?? .distantPast) > now }
+        /// Until when the same words mean this message. Nothing may hold words back without an end.
+        var countsUntil: Date { hasArrived ? (lastAt ?? .distantPast) + VoiceMemory.promiseKept : (lastAt ?? at) + VoiceMemory.sameMessage }
     }
     struct Heard: Codable, Equatable { let accountID: String; let conversationIDs: [String]; let at: Date }
     private struct State: Codable { var attempts: [Attempt] = []; var heard: Heard? }
@@ -32,6 +37,10 @@ actor VoiceMemory {
     static let most = 200
     /// How long “reply” remembers what was just read out.
     static let window: TimeInterval = 600
+    /// How long the same words after a doubt are the same message.
+    static let sameMessage: TimeInterval = 7 * 86_400
+    /// How long after “OpenChat will keep only one copy” that stays true, once the message has arrived.
+    static let promiseKept: TimeInterval = 3600
     private let url: URL
     private var loaded: State?
 
@@ -42,16 +51,26 @@ actor VoiceMemory {
         return VoiceMemory(url: folder.appendingPathComponent("openchat-voice.json"))
     }
 
-    /// The same unsettled words get their original id back, however old it is.
-    func reserve(accountID: String, conversationID: String, text: String, now: Date, waitingUntil: Date? = nil) throws -> (id: String, tries: Int) {
+    /// The same unsettled words get their original id back. Otherwise they get `id`, if there is one. `again`: the person was
+    /// told that `id` may have arrived, so it is a repeat even if its record is gone.
+    func reserve(accountID: String, conversationID: String, text: String, now: Date, waitingUntil: Date? = nil,
+                 id: String? = nil, again: Bool = false) throws -> (id: String, tries: Int) {
         var state = try load()
         let key = Self.key(accountID, conversationID, text), before = state
+        state.attempts.removeAll { $0.key == key && $0.hasArrived && now >= $0.countsUntil }
+        // Too old to be the same message, and still a doubt. It keeps its own line.
+        for index in state.attempts.indices where state.attempts[index].key == key && now >= state.attempts[index].countsUntil {
+            state.attempts[index].key = "old:" + key
+        }
         if let index = state.attempts.firstIndex(where: { $0.key == key }) {
             state.attempts[index].sends = state.attempts[index].realTries + 1
             state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1
+            state.attempts[index].lastAt = now
         } else {
-            guard state.attempts.count < Self.most else { throw VoiceFailure.tooManyUnsettled }
-            state.attempts.append(Attempt(id: UUID().uuidString.lowercased(), key: key, at: now, tries: 1, conversationID: conversationID, sends: 1, waitingUntil: waitingUntil))
+            guard state.attempts.filter({ now < $0.countsUntil }).count < Self.most else { throw VoiceFailure.tooManyUnsettled }
+            let tries = again && id != nil ? 2 : 1
+            state.attempts.append(Attempt(id: id ?? UUID().uuidString.lowercased(), key: key, at: now, tries: tries,
+                                          conversationID: conversationID, sends: tries, waitingUntil: again ? nil : waitingUntil, lastAt: now))
         }
         do { try save(state) } catch { loaded = before; throw VoiceFailure.storage }
         let attempt = state.attempts.first { $0.key == key }!
@@ -59,7 +78,7 @@ actor VoiceMemory {
     }
 
     /// OpenChat has the message, says the try numbered `answered`. The same words are a new message from now on, unless
-    /// there was a later try or promise: then the id stays, and the next repeat finds the message and settles it.
+    /// there was a later try or promise: then the id stays for an hour, and the next repeat finds the message and settles it.
     /// It is no longer a doubt: every try has the same id, so there is one copy.
     func settle(_ id: String, tries answered: Int) {
         guard var state = try? load(), let index = state.attempts.firstIndex(where: { $0.id == id }) else { return }
@@ -71,13 +90,31 @@ actor VoiceMemory {
 
     /// Call before telling the person that repeating the words is safe. An answer to an earlier try can then no longer
     /// clear the id. False if OpenChat already has the message.
-    func promise(_ id: String) -> Bool {
+    func promise(_ id: String, now: Date) -> Bool {
         sawDelivered(id)
-        return promise { $0.id == id }
+        guard var state = try? load() else { return true }
+        guard let index = state.attempts.firstIndex(where: { $0.id == id }) else { return false }
+        state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1
+        state.attempts[index].lastAt = now
+        try? save(state)
+        return true
     }
-    func promise(accountID: String, conversationID: String, text: String) -> Bool {
+    /// The iPhone can't tell either, so nothing is on its way any more.
+    func stopWaiting(_ id: String) {
+        guard var state = try? load(), let index = state.attempts.firstIndex(where: { $0.id == id }) else { return }
+        state.attempts[index].waitingUntil = nil
+        try? save(state)
+    }
+    enum Earlier: Equatable { case none, doubt(id: String), delivered(id: String) }
+    /// What the same words would mean now. Ask before the question, and hand the id of a doubt to `reserve` after the yes.
+    func earlier(accountID: String, conversationID: String, text: String, now: Date) -> Earlier {
         let key = Self.key(accountID, conversationID, text)
-        return promise { $0.key == key }
+        guard let attempt = (try? load())?.attempts.first(where: { $0.key == key && now < $0.countsUntil }) else { return .none }
+        return attempt.hasArrived ? .delivered(id: attempt.id) : .doubt(id: attempt.id)
+    }
+    /// Set while the same words are held back although OpenChat has the message.
+    func heldUntil(_ id: String, now: Date) -> Date? {
+        (try? load())?.attempts.first { $0.id == id && $0.hasArrived && now < $0.countsUntil }?.countsUntil
     }
     enum Standing { case settled, waiting, doubtful }
     /// What can be said about everything still on record. No age limit. An unreadable record counts as a doubt.
@@ -85,19 +122,6 @@ actor VoiceMemory {
         guard let open = (try? load())?.attempts.filter({ !$0.hasArrived }) else { return .doubtful }
         if open.isEmpty { return .settled }
         return open.allSatisfy { $0.isWaiting(now) } ? .waiting : .doubtful
-    }
-    /// For failures that happen before the words are looked at.
-    func promiseAll(now: Date) -> Standing {
-        let standing = standing(now: now)
-        _ = promise { !$0.hasArrived }
-        return standing
-    }
-    private func promise(_ match: (Attempt) -> Bool) -> Bool {
-        guard var state = try? load() else { return true }
-        let found = state.attempts.indices.filter { match(state.attempts[$0]) }
-        for index in found { state.attempts[index].tries = (state.attempts[index].tries ?? 1) + 1 }
-        if !found.isEmpty { try? save(state) }
-        return !found.isEmpty
     }
 
     /// One try at a time for the same words to the same person. A second one waits and gets the first one's result.
@@ -126,8 +150,10 @@ actor VoiceMemory {
     /// How often the words with this unsettled id have really been tried. Nil once OpenChat has them.
     func sends(_ id: String) throws -> Int? { try load().attempts.first { $0.id == id && !$0.hasArrived }?.realTries }
 
-    func isUnsettled(accountID: String, conversationID: String, text: String) -> Bool {
-        unsettledID(accountID: accountID, conversationID: conversationID, text: text) != nil
+    /// An unreadable record settles nothing. `id`: the message's own id, if it is known.
+    func isUnsettled(accountID: String, conversationID: String, text: String, id: String? = nil) -> Bool {
+        guard let state = try? load() else { return true }
+        return state.attempts.contains { $0.id == id && !$0.hasArrived } || unsettledID(accountID: accountID, conversationID: conversationID, text: text) != nil
     }
     func unsettledID(accountID: String, conversationID: String, text: String) -> String? {
         let key = Self.key(accountID, conversationID, text)

@@ -294,7 +294,7 @@ private final class World: @unchecked Sendable {
     /// A device cannot know what another one tried, so a failure speaks only for its own request.
     func testNoFailureSpeaksForAnotherDevice() {
         for failure in [VoiceFailure.signedOut, .phoneUnreachable, .phoneLocked, .offline, .accountChanged, .emptyText,
-                        .recipientGone("Maya"), .rejected("No."), .storage, .expired, .handsFreeOff, .unconfirmed, .mayHaveArrived("Why.")] {
+                        .recipientGone("Maya"), .rejected("No."), .storage, .expired, .handsFreeOff, .unconfirmed, .mayHaveArrived("Why."), .earlierInDoubt("Why.")] {
             XCTAssertFalse(failure.spoken.localizedCaseInsensitiveContains("nothing was sent"), failure.spoken)
         }
     }

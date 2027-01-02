@@ -66,12 +66,20 @@ struct HandsFreeSendIntent: AppIntent {
 
         let label = names.label(person)
         let account = names.directory.accountID, memory = VoiceRuntime.messenger.memory
-        let again = await memory.promise(accountID: account, conversationID: person.id, text: words)
-        try await confirmSend(label: label, text: words, first: again ? "This may already have been sent. OpenChat will keep only one copy. " : "")
+        // Nothing is written down for a question. The id of a doubt travels with the yes.
+        let earlier = await memory.earlier(accountID: account, conversationID: person.id, text: words, now: Date())
+        var doubt: String?, first = ""
+        switch earlier {
+        case .none: break
+        case let .doubt(id): doubt = id; first = "This may already have been sent. OpenChat will keep only one copy. "
+        case .delivered: first = "OpenChat already has this message. This will be another copy. "
+        }
+        try await confirmSend(label: label, text: words, first: first)
+        if case let .delivered(id) = earlier { await memory.sawDelivered(id) }
 
         // Only a yes gets here. The clock starts now, not when the question was asked.
         try await WatchGateway.shared.queue(
-            Approval(accountID: account, conversationID: person.id, label: label, text: words, approvedAt: Date()), memory)
+            Approval(accountID: account, conversationID: person.id, label: label, text: words, approvedAt: Date()), memory, doubt: doubt)
         return HandsFreeStore.queued(label, watchCanNotify: await WatchGateway.canNotify())
     }
 }
@@ -101,9 +109,9 @@ extension WatchGateway {
     }
 
     /// Hands the approval to the system, which delivers it when it can, with neither app in front.
-    func queue(_ yes: Approval, _ memory: VoiceMemory) async throws {
+    func queue(_ yes: Approval, _ memory: VoiceMemory, doubt: String?) async throws {
         guard await activated() else { throw VoiceFailure.phoneUnreachable }
-        let approval = try await HandsFreeStore.shared.queue(yes, memory), data = try JSONEncoder().encode(approval)
+        let approval = try await HandsFreeStore.shared.queue(yes, memory, doubt: doubt), data = try JSONEncoder().encode(approval)
         WCSession.default.transferUserInfo([HandsFree.approvalField: data])
         voiceLog.notice("approval queued, \(WCSession.default.outstandingUserInfoTransfers.count) waiting")
         await Self.warnIfNoAnswer(approval)
@@ -118,18 +126,23 @@ extension WatchGateway {
 
     func finish(_ result: ApprovalResult) async {
         guard await HandsFreeStore.shared.finish(result, VoiceRuntime.messenger.memory) else { return }
+        // The warning goes only when the iPhone has told the person, or this Watch does so now. The same id replaces it.
+        if let words = await HandsFreeStore.shared.notice(for: result) { return await Self.notify(words, result.id, after: nil) }
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [result.id])
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [result.id])
     }
 
     /// An iPhone that never got the approval cannot say so. The Watch must.
     private static func warnIfNoAnswer(_ approval: Approval) async {
+        await notify(HandsFreeStore.noAnswer(approval.label), approval.id, after: HandsFree.lifetime + 15)
+    }
+    private static func notify(_ words: String, _ id: String, after seconds: TimeInterval?) async {
         let content = UNMutableNotificationContent()
         content.title = "OpenChat"
-        content.body = HandsFreeStore.noAnswer(approval.label)
+        content.body = words
         content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: HandsFree.lifetime + 15, repeats: false)
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: approval.id, content: content, trigger: trigger))
+        let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
+        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
     }
 
     /// Without this, silence from the iPhone stays silent, and the person has to be told to look.

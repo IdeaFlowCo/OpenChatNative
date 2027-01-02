@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03DD9BC7494211E323FF672A /* Results.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EACDB5768222AB0F43F6F04 /* Results.swift */; };
 		0FC67120A6F9AC0C4F5446BB /* ChatSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A26DBF6341030E1FEF2DA74 /* ChatSocket.swift */; };
+		1018546BA50575F47795F6EF /* PrivateFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC3951C14E74E026CC675CE /* PrivateFile.swift */; };
 		1400E37828390492581B2595 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7FE80CE3AAA059F5591B831 /* ChatView.swift */; };
 		1771B07F1C9E7756C8CC6CEF /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		18249AED8CF62CE6B55D1998 /* UnsettledSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67B0B550D7B85B912F48CB5 /* UnsettledSection.swift */; };
@@ -39,6 +41,7 @@
 		B636D89D4E649D6A9D639292 /* OpenChatWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE9DF23E46351AB09D869653 /* OpenChatWatchApp.swift */; };
 		B950214821814D7849091ED8 /* OutboxTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F280F1FADFCC15D0882CB63 /* OutboxTests.swift */; };
 		B9BB501BA24B92A898A35C8F /* PeopleList.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFC44C0EE6B455FF0D8C92F8 /* PeopleList.swift */; };
+		BE22B2D73D3C291347264F64 /* AfterwardsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9879F9C1D6F3095FE7927EBB /* AfterwardsTests.swift */; };
 		BE234D6332FD889C00C8D791 /* UnsettledSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C67B0B550D7B85B912F48CB5 /* UnsettledSection.swift */; };
 		C1C69A1C2C5A8FA7F737909A /* TypingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C30CFE5E2F1417DC8471E46 /* TypingTests.swift */; };
 		C3132A8AC8649F6B21212693 /* TruthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F797A3EC0CA2D87093B7A9 /* TruthTests.swift */; };
@@ -49,6 +52,7 @@
 		D134668AABEE111B72269784 /* SiriTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */; };
 		D1EC73BA0665CDFCD2FA98E0 /* VoiceMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7780BD65051F4036CC860546 /* VoiceMemory.swift */; };
 		D3B3648B4CA38488B9B6ADD1 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD059F399E502EAE205839F /* LoginView.swift */; };
+		D6D3B892915987B6D045AEAF /* PrivateFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC3951C14E74E026CC675CE /* PrivateFile.swift */; };
 		DDDC5FE1E657623D22546BF9 /* ApprovalDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9455098CE05563D22372FEEB /* ApprovalDesk.swift */; };
 		E1AE043C2FD628E1279DE852 /* WatchGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287087C3A57163B17D448564 /* WatchGateway.swift */; };
 		E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */; };
@@ -56,6 +60,7 @@
 		E941CBF903870648C9CAF541 /* VoiceIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728EBE665B09FA36B8896313 /* VoiceIntents.swift */; };
 		ED69B6C75058826F1306D6A4 /* VoiceWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47514468DF255FC8BDCF5E0A /* VoiceWire.swift */; };
 		F181FE8B79515AA21E45C63C /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08F967E67129F03AC9A1638B /* AvatarView.swift */; };
+		F40096BE59763A3957F0F992 /* Results.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EACDB5768222AB0F43F6F04 /* Results.swift */; };
 		F5137BB073FD58B1E5451363 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E2AB5B8C225A8FCC70ED119 /* Outbox.swift */; };
 		FB97BFDDDDA7ED9A04952B88 /* HandsFreeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30C5C9B505CEDA0B87CB64C /* HandsFreeSettings.swift */; };
 /* End PBXBuildFile section */
@@ -126,10 +131,12 @@
 		728EBE665B09FA36B8896313 /* VoiceIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntents.swift; sourceTree = "<group>"; };
 		7780BD65051F4036CC860546 /* VoiceMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceMemory.swift; sourceTree = "<group>"; };
 		7B94C4361FD4EC0E0FC4763C /* VoiceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceModels.swift; sourceTree = "<group>"; };
+		7EACDB5768222AB0F43F6F04 /* Results.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Results.swift; sourceTree = "<group>"; };
 		89F797A3EC0CA2D87093B7A9 /* TruthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TruthTests.swift; sourceTree = "<group>"; };
 		8AD10214ACE79FE5AB6267CC /* OpenChatSiriUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatSiriUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9455098CE05563D22372FEEB /* ApprovalDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApprovalDesk.swift; sourceTree = "<group>"; };
 		94B7311003FBEE28A5F7229F /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatModels.swift; sourceTree = "<group>"; };
+		9879F9C1D6F3095FE7927EBB /* AfterwardsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AfterwardsTests.swift; sourceTree = "<group>"; };
 		98E5DA9FB94D279E53EC95B8 /* OpenChatNativeTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = OpenChatNativeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		9B1AE551E876FCDA6CA43CB4 /* VoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceTests.swift; sourceTree = "<group>"; };
 		9C30CFE5E2F1417DC8471E46 /* TypingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TypingTests.swift; sourceTree = "<group>"; };
@@ -144,6 +151,7 @@
 		C67B0B550D7B85B912F48CB5 /* UnsettledSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnsettledSection.swift; sourceTree = "<group>"; };
 		C7FE80CE3AAA059F5591B831 /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatView.swift; sourceTree = "<group>"; };
 		C96160AB3CB07E50C2E0C7C1 /* SiriTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriTests.swift; sourceTree = "<group>"; };
+		CEC3951C14E74E026CC675CE /* PrivateFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivateFile.swift; sourceTree = "<group>"; };
 		D0BD415CC8C64F95746459DA /* HandsFreeIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsFreeIntents.swift; sourceTree = "<group>"; };
 		DAF2656F5501565EC7B535EE /* OneCopyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneCopyTests.swift; sourceTree = "<group>"; };
 		DDD059F399E502EAE205839F /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
@@ -245,6 +253,7 @@
 		7490ADF9293B8B2D1A4923BB /* OpenChatNativeTests */ = {
 			isa = PBXGroup;
 			children = (
+				9879F9C1D6F3095FE7927EBB /* AfterwardsTests.swift */,
 				2F384C555258B6B688AED0C9 /* ChatModelsTests.swift */,
 				679D3C29675AB9FFF6C3C123 /* HandsFreeTests.swift */,
 				DAF2656F5501565EC7B535EE /* OneCopyTests.swift */,
@@ -358,6 +367,8 @@
 				4E9E683576BA2773BDF5CB7E /* HandsFree.swift */,
 				2E2AB5B8C225A8FCC70ED119 /* Outbox.swift */,
 				FFC44C0EE6B455FF0D8C92F8 /* PeopleList.swift */,
+				CEC3951C14E74E026CC675CE /* PrivateFile.swift */,
+				7EACDB5768222AB0F43F6F04 /* Results.swift */,
 				C67B0B550D7B85B912F48CB5 /* UnsettledSection.swift */,
 				728EBE665B09FA36B8896313 /* VoiceIntents.swift */,
 				7780BD65051F4036CC860546 /* VoiceMemory.swift */,
@@ -554,6 +565,8 @@
 				F5137BB073FD58B1E5451363 /* Outbox.swift in Sources */,
 				C47239E7E594C94ACA7BB618 /* PeopleList.swift in Sources */,
 				3165EF023EAD65B8BB39002F /* PhoneVoice.swift in Sources */,
+				D6D3B892915987B6D045AEAF /* PrivateFile.swift in Sources */,
+				F40096BE59763A3957F0F992 /* Results.swift in Sources */,
 				31D50FB322027FAAB8B2FB9C /* SessionStore.swift in Sources */,
 				A5CF591F32782B79A9783CBF /* SimulatorFixture.swift in Sources */,
 				BE234D6332FD889C00C8D791 /* UnsettledSection.swift in Sources */,
@@ -569,6 +582,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BE22B2D73D3C291347264F64 /* AfterwardsTests.swift in Sources */,
 				E51110533EE2F3EEBA48161E /* ChatModelsTests.swift in Sources */,
 				9EF71F2BF5687718A8AFB3FB /* HandsFreeTests.swift in Sources */,
 				240663A8FA8946CF5BAF53DA /* OneCopyTests.swift in Sources */,
@@ -607,7 +621,9 @@
 				B636D89D4E649D6A9D639292 /* OpenChatWatchApp.swift in Sources */,
 				85B0BBE548BCD5491AA0E65D /* Outbox.swift in Sources */,
 				B9BB501BA24B92A898A35C8F /* PeopleList.swift in Sources */,
+				1018546BA50575F47795F6EF /* PrivateFile.swift in Sources */,
 				7D350AD7E78A8C41E246104A /* ReadAloud.swift in Sources */,
+				03DD9BC7494211E323FF672A /* Results.swift in Sources */,
 				18249AED8CF62CE6B55D1998 /* UnsettledSection.swift in Sources */,
 				E941CBF903870648C9CAF541 /* VoiceIntents.swift in Sources */,
 				D1EC73BA0665CDFCD2FA98E0 /* VoiceMemory.swift in Sources */,
@@ -767,7 +783,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.5.7;
+				MARKETING_VERSION = 0.5.8;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				OC_BUILD_TIME_UTC = "";
@@ -901,7 +917,7 @@
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
-				MARKETING_VERSION = 0.5.7;
+				MARKETING_VERSION = 0.5.8;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				OC_BUILD_TIME_UTC = "";

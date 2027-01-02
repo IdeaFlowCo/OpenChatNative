@@ -83,6 +83,17 @@ final class WatchTests: XCTestCase {
     @MainActor func shown(_ text: String, wait: TimeInterval = 5) -> Bool {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.waitForExistence(timeout: wait)
     }
+    /// The row above the people. Up to 0.5.7 the results stood in the list itself.
+    var news: XCUIElement { app.buttons["news"].firstMatch }
+    /// From the list of people to what became of every message.
+    @MainActor func openResults() {
+        guard news.waitForExistence(timeout: 10) else { return }
+        for _ in 0..<5 where !news.isHittable { app.swipeDown() }
+        news.tap()
+        _ = app.navigationBars["Messages"].waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 1)
+    }
+    @MainActor func back() { app.navigationBars.buttons.firstMatch.tap(); Thread.sleep(forTimeInterval: 1) }
     /// Scrolls through a screen, one picture per page, to check it by eye.
     @MainActor func pages(_ name: String) {
         let count = textSize == nil ? 3 : 6
@@ -101,19 +112,28 @@ final class WatchTests: XCTestCase {
         try send(words)
         XCTAssertTrue(shown("It may already have been sent", wait: 40))
         capture("watch-unsure-1-thread")
-        app.navigationBars.buttons.firstMatch.tap()
+        back()
+        capture("watch-unsure-2-list")
+        XCTAssertEqual(news.label, "Not confirmed: 1 message to Maya Chen.", "The list must show the doubt without a refresh")
+        openResults()
         let card = shown("may already have been sent. To: Maya Chen")
-        pages("watch-unsure-2-list")
-        XCTAssertTrue(card, "The list must show the doubt without a refresh")
+        pages("watch-unsure-2-results")
+        XCTAssertTrue(card)
         app.terminate(); app.launch()
+        _ = try showMaya()
+        openResults()
         XCTAssertTrue(shown("may already have been sent. To: Maya Chen", wait: 25))
+        let kept = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists
+        capture("watch-unsure-2-restarted")
+        XCTAssertTrue(kept, "The words must be there after a restart")
+        back()
         _ = try await fixture("speak")
         try send(words)
         XCTAssertTrue(shown("OpenChat has your message to Maya Chen, once", wait: 30))
         capture("watch-unsure-3-once")
-        app.navigationBars.buttons.firstMatch.tap()
-        Thread.sleep(forTimeInterval: 2)
-        XCTAssertFalse(shown("may already have been sent", wait: 1))
+        back()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(news.label.contains("Not confirmed"), news.label)
         let count = try await copies(words)
         XCTAssertEqual(count, 1)
     }
@@ -128,6 +148,8 @@ final class WatchTests: XCTestCase {
         XCTAssertTrue(shown("It may already have been sent", wait: 40))
         _ = try await fixture("speak")
         app.terminate(); app.launch()
+        _ = try showMaya()
+        openResults()
         XCTAssertTrue(shown("may already have been sent. To: Maya Chen", wait: 25))
         Thread.sleep(forTimeInterval: 2)
         pages("watch-clear-1")
@@ -140,6 +162,7 @@ final class WatchTests: XCTestCase {
         capture("watch-clear-3-after")
         XCTAssertFalse(shown("may already have been sent", wait: 1))
         XCTAssertFalse(clear.exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists)
     }
 
     @MainActor func testReviewThenSendThroughThePairedPhone() throws {
@@ -302,7 +325,8 @@ extension WatchTests {
     @MainActor private func status() -> String {
         app.launch()
         Thread.sleep(forTimeInterval: 3)
-        return app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: "\n")
+        openResults()
+        return (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex).map(\.label).joined(separator: "\n")
     }
 
     @MainActor func testHandsFreeYesQueuesAndNeverSaysSent() throws {
@@ -447,11 +471,22 @@ extension WatchTests {
         let marked = old.waitForExistence(timeout: 10)
         capture("watch-back-3-old-list")
         try need(marked, "The age of a list from before")
+        // Omar writes, which makes him the newest. Nobody may move under a finger.
+        let omar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Omar Haddad'")).firstMatch, place = maya.frame
+        XCTAssertLessThan(place.minY, omar.frame.minY)
+        _ = try await fixture("say/conv-omar")
         old.tap()
         let gone = old.waitForNonExistence(timeout: 20)
         capture("watch-back-4-refreshed")
         XCTAssertTrue(gone)
-        XCTAssertTrue(maya.exists)
+        XCTAssertEqual(maya.frame, place)
+        XCTAssertTrue(omar.label.contains("unread"), "The refresh must have brought Omar's message: " + omar.label)
+        XCTAssertLessThan(place.minY, omar.frame.minY)
+        // Out of sight, the newest may come first.
+        try await leaveAndReturn(after: 3)
+        XCTAssertTrue(omar.waitForExistence(timeout: 10))
+        XCTAssertLessThan(omar.frame.minY, maya.frame.minY)
+        capture("watch-back-5-newest-first")
     }
 
     /// Not a check of the app. Answers the question about notifications with "Don't Allow", so that it cannot cover other tests.

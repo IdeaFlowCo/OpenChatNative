@@ -30,12 +30,15 @@ import WatchConnectivity
         return now.authorizationStatus == .authorized && now.alertSetting != .disabled
     }
     static func askToNotify() async { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
-    static func notify(_ result: ApprovalResult) async {
+    /// True if the person can have seen it.
+    static func notify(_ result: ApprovalResult) async -> Bool {
         let content = UNMutableNotificationContent()
         content.title = "OpenChat from your Watch"
         content.body = result.spoken
         content.sound = .default
-        try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "hands-free-\(result.id)", content: content, trigger: nil))
+        do { try await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "hands-free-\(result.id)", content: content, trigger: nil)) }
+        catch { return false }
+        return await canNotify()
     }
 }
 

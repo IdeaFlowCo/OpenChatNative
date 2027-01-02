@@ -22,17 +22,17 @@ struct VoiceMessenger: Sendable {
         }
     }
 
-    /// Call only after the person has confirmed this recipient and these words.
+    /// Call only after the person has confirmed this recipient and these words. `id` and `again`: see `VoiceMemory.reserve`.
     @discardableResult
-    func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
+    func sendConfirmed(_ text: String, to recipient: VoiceRecipient, accountID: String, id: String? = nil, again: Bool = false) async throws -> Delivery {
         guard let text = VoiceSend.clean(text) else { throw VoiceFailure.emptyText }
         return try await memory.alone(accountID: accountID, conversationID: recipient.id, text: text) {
-            try await send(text, to: recipient, accountID: accountID)
+            try await send(text, to: recipient, accountID: accountID, id, again)
         }
     }
 
-    private func send(_ text: String, to recipient: VoiceRecipient, accountID: String) async throws -> Delivery {
-        let (id, tries) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now())
+    private func send(_ text: String, to recipient: VoiceRecipient, accountID: String, _ id: String?, _ again: Bool) async throws -> Delivery {
+        let (id, tries) = try await memory.reserve(accountID: accountID, conversationID: recipient.id, text: text, now: now(), id: id, again: again)
         let isRepeat = tries > 1
         let request = VoiceSend(id: id, accountID: accountID, conversationID: recipient.id, text: text)
         do {
@@ -49,7 +49,7 @@ struct VoiceMessenger: Sendable {
             // A failure now says nothing about an earlier try.
             if failure != .unconfirmed, await memory.giveUp(id) { throw failure }
             // Settled meanwhile by the answer to a hands-free try, so OpenChat has it.
-            guard await memory.promise(id) else { return .once }
+            guard await memory.promise(id, now: now()) else { return .once }
             if failure == .unconfirmed { throw failure }
             throw VoiceFailure.mayHaveArrived(failure.reason)
         }
@@ -61,10 +61,11 @@ struct VoiceMessenger: Sendable {
     }
     func honest(_ error: Error) async -> Error {
         guard let failure = error as? VoiceFailure else { return error }
-        switch (await memory.promiseAll(now: now()), failure) {
+        // Says nothing about repeating words, so it need not hold any back.
+        switch (await memory.standing(now: now()), failure) {
         case (_, .unconfirmed), (_, .mayHaveArrived), (.settled, _): return failure
         case (.waiting, _): return VoiceFailure.stillWaiting(failure.reason)
-        case (.doubtful, _): return VoiceFailure.mayHaveArrived(failure.reason)
+        case (.doubtful, _): return VoiceFailure.earlierInDoubt(failure.reason)
         }
     }
     /// For a yes that was never given.

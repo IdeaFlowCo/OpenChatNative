@@ -27,18 +27,32 @@ import WatchKit
     /// What became of the hands-free messages.
     @Published var cards: [HandsFreeStore.Card] = []
     @Published var unsettled: [VoiceMemory.Attempt] = []
-    let outbox = Outbox()
+    let outbox: Outbox
     private var asking = false, watching: AnyCancellable?
 
     init() {
-        super.init { try await VoiceRuntime.messenger.directory() }
+        let outbox = Outbox(file: Outbox.standardFile)
+        self.outbox = outbox
+        super.init {
+            // The iPhone decides who is signed in. Words of anyone else leave this Watch.
+            do {
+                let directory = try await VoiceRuntime.messenger.gateway.directory()
+                outbox.keepOnly(accountID: directory.accountID)
+                await HandsFreeStore.shared.forgetWords(except: directory.accountID)
+                return directory
+            } catch VoiceFailure.signedOut {
+                outbox.clear()
+                await HandsFreeStore.shared.forgetWords(except: nil)
+                throw VoiceFailure.signedOut
+            }
+        }
         watching = outbox.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
     }
 
     /// Call after a yes. False if nothing was taken: the caller still has the words.
     func send(_ words: String, to chat: VoiceChat) -> Bool {
         let taken = outbox.send(words, to: chat) {
-            try await VoiceRuntime.messenger.sendConfirmed($0.words, to: chat.person, accountID: chat.accountID).spoken(chat.label)
+            try await VoiceRuntime.messenger.sendConfirmed($0.words, to: chat.person, accountID: chat.accountID, id: $0.id, again: $0.isAgain).spoken(chat.label)
         } != nil
         if taken { said = nil }
         return taken
@@ -47,24 +61,37 @@ import WatchKit
     func lookAtQueue() async {
         let memory = VoiceRuntime.messenger.memory
         // A hands-free answer can settle a doubt that a screen still shows.
-        for item in outbox.items where item.isDoubt {
-            if await !memory.isUnsettled(accountID: item.chat.accountID, conversationID: item.chat.id, text: item.words) {
+        // After a stop in the middle of a send, a missing record proves nothing.
+        for item in outbox.items where item.isDoubt && !item.wasCutShort {
+            if await !memory.isUnsettled(accountID: item.chat.accountID, conversationID: item.chat.id, text: item.words, id: item.id) {
                 outbox.arrived(item.id, VoiceMessenger.Delivery.once.spoken(item.chat.label))
             }
         }
-        unsettled = await HandsFreeStore.shared.doubts(now: Date(), memory)
-        cards = await HandsFreeStore.shared.cards(now: Date(), memory: memory)
+        await showDoubts()
+        let cards = await HandsFreeStore.shared.cards(now: Date(), memory: memory)
+        if cards != self.cards { self.cards = cards }
         await WatchGateway.shared.takeNames()
         if (try? await HandsFreeStore.shared.names()) != nil { VoiceRuntime.refreshSpokenNames() }
+    }
+
+    /// Everything in doubt: the record of ids, and words whose record never got written before the app was stopped.
+    private func showDoubts() async {
+        let memory = VoiceRuntime.messenger.memory
+        var doubts = await HandsFreeStore.shared.doubts(now: Date(), memory)
+        for item in outbox.items where item.isDoubt && item.wasCutShort {
+            if await !memory.isUnsettled(accountID: item.chat.accountID, conversationID: item.chat.id, text: item.words, id: item.id) {
+                doubts.append(.init(id: item.id, key: "", at: item.at, conversationID: item.chat.id))
+            }
+        }
+        if doubts != unsettled { unsettled = doubts }
     }
 
     /// The person looked in OpenChat.
     func clearDoubts(_ ids: [String]) async {
         let memory = VoiceRuntime.messenger.memory
         for item in outbox.items where item.isDoubt {
-            if let id = await memory.unsettledID(accountID: item.chat.accountID, conversationID: item.chat.id, text: item.words), ids.contains(id) {
-                outbox.remove(item.id)
-            }
+            let id = await memory.unsettledID(accountID: item.chat.accountID, conversationID: item.chat.id, text: item.words)
+            if ids.contains(item.id) || id.map(ids.contains) == true { outbox.remove(item.id) }
         }
         await HandsFreeStore.shared.dismiss(ids, now: Date(), memory)
         await lookAtQueue()
@@ -74,14 +101,17 @@ import WatchKit
         await lookAtQueue()
     }
 
+    var results: [ResultLine] { ResultLine.all(said: said, items: outbox.items, cards: cards, doubts: unsettled, directory: directory) }
+
     override func becameActive() async {
+        outbox.restore()
         await super.becameActive()
         await askToNotify()
     }
 
     override func refresh() async {
         await super.refresh()
-        unsettled = await HandsFreeStore.shared.doubts(now: Date(), VoiceRuntime.messenger.memory)
+        await showDoubts()
         if directory != nil { VoiceRuntime.refreshSpokenNames() }
     }
 
@@ -104,37 +134,14 @@ import WatchKit
 struct ChatsView: View {
     @EnvironmentObject private var model: WatchModel
     @Environment(\.scenePhase) private var phase
+    @State private var listShows = true
+    @State private var showsResults = false
 
     var body: some View {
         NavigationStack {
             List {
-                if let said = model.said {
-                    Button { model.said = nil } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Siri").font(.caption2).foregroundStyle(.secondary)
-                            Text(said).font(.footnote)
-                        }
-                    }.accessibilityHint("Dismisses this result")
-                }
-                // A doubt is in the section below, and in its conversation with the words.
-                ForEach(model.outbox.items.filter { !$0.isDoubt }) { SentRow(item: $0) }
-                ForEach(model.cards) { card in
-                    let text = VStack(alignment: .leading, spacing: 2) {
-                        Text("Hands-free, \(card.at.formatted(date: Calendar.current.isDateInToday(card.at) ? .omitted : .abbreviated, time: .shortened))")
-                            .font(.caption2).foregroundStyle(.secondary)
-                        Text(card.text).font(.footnote)
-                        if card.canClear { Text("Tap to clear").font(.caption2).foregroundStyle(.secondary) }
-                    }
-                    if card.canClear { Button { Task { await model.clearCard(card.id) } } label: { text } } else { text }
-                }
-                UnsettledSection(attempts: model.unsettled, directory: model.directory) { await model.clearDoubts($0) }
+                NewsRow(showsResults: $showsResults)
                 if let directory = model.directory {
-                    if let since = model.oldSince {
-                        Button { Task { await model.refresh() } } label: {
-                            Text("List from \(since.formatted(date: Calendar.current.isDateInToday(since) ? .omitted : .abbreviated, time: .shortened)). Tap to refresh.")
-                                .font(.caption2)
-                        }
-                    }
                     ForEach(directory.recipients) { person in
                         NavigationLink(value: directory.chat(person)) {
                             HStack {
@@ -165,16 +172,81 @@ struct ChatsView: View {
                 }
             }
             .privacySensitive()
-            .sheet(item: $model.draft) { DraftReview(draft: $0).id($0.id) }
+            .onAppear { listShows = true }
+            .onDisappear { listShows = false }
             .navigationTitle("OpenChat")
             .navigationDestination(for: VoiceChat.self) { ThreadView(chat: $0) }
+            .navigationDestination(isPresented: $showsResults) { ResultsView() }
         }
+        .sheet(item: $model.draft) { DraftReview(draft: $0).id($0.id) }
+        .onChange(of: listShows && phase == .active, initial: true) { model.isOnScreen = listShows && phase == .active }
         // Not tied to the view's own task, which would stop a load halfway when the screen goes dark.
         .onChange(of: phase, initial: true) {
             guard phase == .active else { return }
             Task { await model.lookAtQueue() }
             Task { await model.becameActive() }
         }
+    }
+}
+
+extension Date {
+    /// “14:02”, or with the day if that was not today.
+    var short: String { formatted(date: Calendar.current.isDateInToday(self) ? .omitted : .abbreviated, time: .shortened) }
+}
+
+/// Always there and always equally high, so news never moves the people below it.
+struct NewsRow: View {
+    @EnvironmentObject private var model: WatchModel
+    @Binding var showsResults: Bool
+
+    var body: some View {
+        let lines = model.results, old = model.directory == nil ? nil : model.oldSince
+        let text = lines.first?.text ?? old.map { "List from \($0.short). Tap to refresh." } ?? "News about your messages shows here."
+        Button { if !lines.isEmpty { showsResults = true } else if old != nil { Task { await model.refresh() } } } label: {
+            HStack(spacing: 4) {
+                Text(text).font(.caption2).lineLimit(2, reservesSpace: true)
+                    .foregroundStyle(lines.first?.isTrouble == true ? .orange : lines.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if lines.count > 1 {
+                    Text("+\(lines.count - 1)").font(.caption2.bold())
+                        .foregroundStyle(lines.dropFirst().contains(where: \.isTrouble) ? .orange : .secondary)
+                        .accessibilityLabel("and \(lines.count - 1) more")
+                }
+            }
+        }
+        .accessibilityIdentifier("news")
+    }
+}
+
+/// What became of every message, in full.
+struct ResultsView: View {
+    @EnvironmentObject private var model: WatchModel
+
+    var body: some View {
+        List {
+            if let said = model.said {
+                Button { model.said = nil } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Siri").font(.caption2).foregroundStyle(.secondary)
+                        Text(said).font(.footnote)
+                    }
+                }.accessibilityHint("Dismisses this result")
+            }
+            ForEach(model.outbox.items.reversed()) { SentRow(item: $0) }
+            ForEach(model.cards) { card in
+                let text = VStack(alignment: .leading, spacing: 2) {
+                    Text("Hands-free, \(card.at.short)").font(.caption2).foregroundStyle(.secondary)
+                    if let words = card.words { Text("“\(words)”").font(.footnote) }
+                    Text(card.text).font(.footnote)
+                    if card.canClear { Text("Tap to clear").font(.caption2).foregroundStyle(.secondary) }
+                }
+                if card.canClear { Button { Task { await model.clearCard(card.id) } } label: { text } } else { text }
+            }
+            UnsettledSection(attempts: model.unsettled, directory: model.directory) { await model.clearDoubts($0) }
+            if model.results.isEmpty { Text("Nothing to report.").font(.footnote) }
+        }
+        .privacySensitive()
+        .navigationTitle("Messages")
     }
 }
 
@@ -190,12 +262,12 @@ struct SentRow: View {
         case .failed:
             Button { model.draft = VoiceDraft(people: [item.chat], text: item.words) } label: { content }
                 .accessibilityHint("Shows it again, to send it")
-                .swipeActions { Button("Delete", systemImage: "trash", role: .destructive) { model.outbox.remove(item.id) } }
+                .swipeActions { if !item.isDoubt { Button("Delete", systemImage: "trash", role: .destructive) { model.outbox.remove(item.id) } } }
         }
     }
     private var content: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("To \(item.chat.label)").font(.caption2).foregroundStyle(.secondary)
+            Text("To \(item.chat.label), \(item.at.short)").font(.caption2).foregroundStyle(.secondary)
             Text(item.words).font(.footnote).lineLimit(3)
             Text(item.note).font(.caption2).foregroundStyle(item.tint)
             if case .failed = item.state { Text("Tap to try again").font(.caption2).foregroundStyle(.secondary) }
@@ -360,6 +432,7 @@ struct ThreadView: View {
     private func load() async {
         do {
             messages = try await VoiceRuntime.messenger.gateway.recent(conversationID: chat.id, accountID: chat.accountID, limit: 10)
+            for message in messages { model.outbox.arrived(message.id, VoiceMessenger.Delivery.once.spoken(chat.label)) }
             problem = nil
         } catch { problem = "I can't show the messages. " + VoiceFailure.loading(error) }
     }

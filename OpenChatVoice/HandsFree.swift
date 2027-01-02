@@ -88,10 +88,13 @@ struct ApprovalResult: Codable, Equatable, Sendable {
     let outcome: ApprovalOutcome
     /// The same approval arrived again. Answer the Watch, but do not notify twice.
     var isRepeat = false
+    /// The iPhone showed a notification about it. Missing before 0.5.8, and when this answer is a repeat.
+    var wasShown: Bool?
     var spoken: String { outcome.spoken(label) }
 }
 
-/// What the Watch remembers: the allowed names, and what it queued. Never the words.
+/// What the Watch remembers: the allowed names, and what it queued. The words of a message are kept only until it is known
+/// to be sent, or the person clears it.
 /// Which message ids are still unsettled is VoiceMemory's job, shared with the ordinary actions.
 actor HandsFreeStore {
     struct Waiting: Codable, Equatable, Sendable {
@@ -105,6 +108,9 @@ actor HandsFreeStore {
         var key: String?
         /// The person has cleared this result.
         var seen: Bool?
+        /// Until it is known to be sent. Missing before 0.5.8.
+        var words: String?
+        var accountID: String?
         var approvedAt: Date { expiresAt - HandsFree.lifetime }
         /// A refusal waits until it has been seen, however old it is.
         var isUnseenRefusal: Bool { if case .notSent = outcome { seen != true } else { false } }
@@ -116,6 +122,10 @@ actor HandsFreeStore {
         let text: String
         /// A clear answer, which the person can put away. A doubt can only be cleared after a look in OpenChat.
         let canClear: Bool
+        /// While the message is not known to be sent.
+        var words: String?
+        /// The same in a few words. Nil for a doubt, which counts with the others.
+        var brief: ResultLine?
     }
     private let folder: URL
     init(folder: URL) { self.folder = folder }
@@ -139,19 +149,29 @@ actor HandsFreeStore {
     // MARK: Queue
 
     func add(_ approval: Approval) throws {
-        var all = try queue().filter { approval.approvedAt.timeIntervalSince($0.expiresAt) < 86_400 || $0.isUnseenRefusal }
+        var all = try queue().filter { approval.approvedAt.timeIntervalSince($0.expiresAt) < 86_400 || $0.isUnseenRefusal || $0.words != nil }
         let key = VoiceMemory.key(approval.accountID, approval.conversationID, approval.text)
         all.removeAll { $0.key == key && $0.isUnseenRefusal } // The same words again: the new answer replaces that refusal.
-        all.append(Waiting(id: approval.id, messageID: approval.messageID, tries: approval.tries, label: approval.label, expiresAt: approval.expiresAt, key: key))
+        all.append(Waiting(id: approval.id, messageID: approval.messageID, tries: approval.tries, label: approval.label, expiresAt: approval.expiresAt, key: key,
+                           words: approval.text, accountID: approval.accountID))
         do { try write(all, to: queueFile, unlockedOnly: false) } catch { throw VoiceFailure.storage }
     }
     func drop(_ id: String) { try? write(queue().filter { $0.id != id }, to: queueFile, unlockedOnly: false) }
 
+    /// Nobody is signed in (nil), or someone else is. The words of the others must go.
+    func forgetWords(except accountID: String?) {
+        guard var all = try? queue(), all.contains(where: { $0.words != nil && $0.accountID != accountID }) else { return }
+        for index in all.indices where all[index].accountID != accountID { all[index].words = nil }
+        try? write(all, to: queueFile, unlockedOnly: false)
+    }
+
     /// Gives the words their message id and writes both down. The approval that comes back is the one to queue.
-    func queue(_ yes: Approval, _ memory: VoiceMemory) async throws -> Approval {
+    /// `doubt`: the id of an earlier message with these words, if the person was told that there will be only one copy.
+    func queue(_ yes: Approval, _ memory: VoiceMemory, doubt: String? = nil) async throws -> Approval {
         var approval = yes
         (approval.messageID, approval.tries) = try await memory.reserve(
-            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt, waitingUntil: yes.expiresAt)
+            accountID: yes.accountID, conversationID: yes.conversationID, text: yes.text, now: yes.approvedAt, waitingUntil: yes.expiresAt,
+            id: doubt, again: doubt != nil)
         do { try add(approval) } catch {
             _ = await memory.giveUp(approval.messageID)
             throw VoiceFailure.storage
@@ -169,10 +189,17 @@ actor HandsFreeStore {
         let outcome = await believe(result.outcome, about: waiting, memory)
         guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == result.id }), isNews(all[index]) else { return false }
         all[index].outcome = outcome
+        if outcome == .sent || outcome == .once { all[index].words = nil }
         // Written first. If the app stops here, the message id stays unsettled, which can never make a second copy.
         do { try write(all, to: queueFile, unlockedOnly: false) } catch { return false }
         await memory.apply(outcome, to: waiting.messageID ?? waiting.id, tries: waiting.tries ?? 1)
         return true
+    }
+
+    /// What this Watch must say itself after `finish`. Nil if the iPhone's own notification has said it.
+    func notice(for result: ApprovalResult) -> String? {
+        guard result.wasShown != true else { return nil }
+        return ((try? queue())?.first { $0.id == result.id }?.outcome ?? result.outcome).spoken(result.label)
     }
 
     /// The Watch also knows about its Send button, which shares the message id.
@@ -187,22 +214,38 @@ actor HandsFreeStore {
     /// What to show, newest first: everything on its way or in doubt, every refusal until it is cleared, and what was just sent.
     func cards(now: Date, memory: VoiceMemory) async -> [Card] {
         guard let all = try? queue() else { return [] }
-        var cards: [Card] = [], shown: Set<String> = []
+        var cards: [Card] = [], shown: Set<String> = [], settled: [String] = []
         for waiting in all.reversed() where shown.insert(waiting.messageID ?? waiting.id).inserted && waiting.seen != true {
-            func add(_ text: String, canClear: Bool) { cards.append(Card(id: waiting.id, at: waiting.approvedAt, text: text, canClear: canClear)) }
             let age = now.timeIntervalSince(waiting.expiresAt)
-            guard waiting.isUnseenRefusal || age < 86_400 else { continue }
+            let held = await memory.heldUntil(waiting.messageID ?? waiting.id, now: now)
+            func add(_ text: String, canClear: Bool, words: String? = waiting.words, brief: ResultLine? = nil) {
+                cards.append(Card(id: waiting.id, at: waiting.approvedAt, text: text, canClear: canClear, words: words, brief: brief))
+            }
+            guard waiting.isUnseenRefusal || waiting.words != nil || held != nil || age < 86_400 else { continue }
             var outcome = waiting.outcome ?? .unknown
             if outcome == .unknown { outcome = await believe(.unknown, about: waiting, memory) }
             switch outcome {
-            case .notSent: add(outcome.spoken(waiting.label), canClear: true)
-            case .sent, .once: if waiting.id == all.last?.id || age < 600 { add(outcome.spoken(waiting.label), canClear: true) }
+            case .notSent: add(outcome.spoken(waiting.label), canClear: true, brief: ResultLine(text: "Not sent to \(waiting.label). Tap to see why.", isTrouble: true))
+            case .sent, .once:
+                if waiting.words != nil { settled.append(waiting.id) }
+                if let held {
+                    add(outcome.spoken(waiting.label) + " Until \(held.formatted(date: .omitted, time: .shortened)), or until you clear this, the same words count as this message.",
+                        canClear: true, words: nil, brief: ResultLine(text: "Sent to \(waiting.label)."))
+                } else if waiting.id == all.last?.id || age < 600 {
+                    add(outcome.spoken(waiting.label), canClear: true, words: nil, brief: ResultLine(text: "Sent to \(waiting.label)."))
+                }
             case .unknown where waiting.outcome != nil: add(outcome.spoken(waiting.label), canClear: false)
             case .unknown:
                 // Tried another way too, so "it isn't sent yet" could be false.
                 let triedTwice = ((try? await memory.sends(waiting.messageID ?? waiting.id)) ?? 1) > 1
-                add(age < 0 && !triedTwice ? Self.queued(waiting.label) : Self.noAnswer(waiting.label), canClear: false)
+                if age < 0 && !triedTwice { add(Self.queued(waiting.label), canClear: false, brief: ResultLine(text: "Waiting for your iPhone: \(waiting.label).")) }
+                else { add(Self.noAnswer(waiting.label), canClear: false) }
             }
+        }
+        // Another try settled these, so their words have done their work.
+        if !settled.isEmpty, var latest = try? queue() {
+            for index in latest.indices where settled.contains(latest[index].id) { latest[index].words = nil }
+            try? write(latest, to: queueFile, unlockedOnly: false)
         }
         return cards
     }
@@ -217,7 +260,10 @@ actor HandsFreeStore {
     func clear(_ id: String, _ memory: VoiceMemory) async {
         guard var all = try? queue(), let index = all.firstIndex(where: { $0.id == id }), let outcome = all[index].outcome, outcome != .unknown else {
             // Settled by another try before the iPhone answered. Nothing is left to wait for.
-            if let waiting = try? queue().first(where: { $0.id == id }), await believe(.unknown, about: waiting, memory) == .once { drop(id) }
+            if let waiting = try? queue().first(where: { $0.id == id }), await believe(.unknown, about: waiting, memory) == .once {
+                drop(id)
+                await memory.sawDelivered(waiting.messageID ?? id)
+            }
             return
         }
         all[index].seen = true
@@ -254,12 +300,7 @@ actor HandsFreeStore {
         do { return try JSONDecoder().decode([Waiting].self, from: Data(contentsOf: queueFile)) } catch { throw VoiceFailure.storage }
     }
     private func write(_ value: some Encodable, to url: URL, unlockedOnly: Bool) throws {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var options: Data.WritingOptions = [.atomic]
-        #if !os(macOS)
-        options.insert(unlockedOnly ? .completeFileProtection : .completeFileProtectionUntilFirstUserAuthentication)
-        #endif
-        try JSONEncoder().encode(value).write(to: url, options: options)
+        try PrivateFile.write(value, to: url, unlockedOnly ? .unlockedOnly : .afterFirstUnlock)
     }
 }
 
@@ -270,7 +311,7 @@ extension VoiceMemory {
         switch outcome {
         case .sent, .once: settle(messageID, tries: answered)
         case .notSent: _ = giveUp(messageID)
-        case .unknown: break
+        case .unknown: stopWaiting(messageID)
         }
     }
 }
